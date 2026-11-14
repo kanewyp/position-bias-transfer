@@ -1,13 +1,21 @@
+cat > scripts/gcp/create_vm.sh <<'VMEOF'
 #!/usr/bin/env bash
 # 1x NVIDIA L4 VM in us-central1; tries zones a, b, c (L4 stock-outs happen).
 # Usage: bash scripts/gcp/create_vm.sh <vm-name> [machine-type] [disk-gb] [--spot]
 #   default:          bash scripts/gcp/create_vm.sh posbias-alice        (g2-standard-4, 100 GB)
 #   more CPU RAM:     bash scripts/gcp/create_vm.sh posbias-teacher g2-standard-8
+#   spot (cheaper):   bash scripts/gcp/create_vm.sh posbias-alice g2-standard-4 100 --spot
+#   with public IP:   NO_ADDRESS=0 bash ...   (only outside the columbia.edu org)
+#
+# Columbia's org policy blocks public IPs, so VMs are created with --no-address by
+# default. Run scripts/gcp/setup_network.sh ONCE per project first (Cloud NAT + IAP
+# firewall), or the VM boots with no internet access.
 set -euo pipefail
 NAME="${1:?usage: create_vm.sh <vm-name> [machine-type] [disk-gb] [--spot]}"
 MACHINE="${2:-g2-standard-4}"
 DISK="${3:-100}"
 SPOT="${4:-}"
+NO_ADDRESS="${NO_ADDRESS:-1}"   # 1 = no public IP (Columbia org policy); 0 = request one
 PROJECT="$(gcloud config get-value project 2>/dev/null)"
 IMAGE_FAMILY="common-cu129-ubuntu-2204-nvidia-580"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -15,6 +23,19 @@ EXTRA=()
 if [[ "${SPOT}" == "--spot" ]]; then
   EXTRA+=(--provisioning-model=SPOT --instance-termination-action=STOP)
 fi
+if [[ "${NO_ADDRESS}" == "1" ]]; then
+  EXTRA+=(--no-address)
+fi
+# Pre-flight: a no-address VM without Cloud NAT has no internet and cannot install anything.
+if [[ "${NO_ADDRESS}" == "1" ]]; then
+  if ! gcloud compute routers nats list --regions=us-central1 --format="value(name)" 2>/dev/null | grep -q .; then
+    echo "ERROR: no Cloud NAT in us-central1, so this VM would have no internet access." >&2
+    echo "       Run this once per project first:  bash scripts/gcp/setup_network.sh" >&2
+    exit 1
+  fi
+fi
+
+ERRLOG="$(mktemp)"
 for ZONE in us-central1-a us-central1-b us-central1-c; do
   echo ">> Trying ${ZONE} ..."
   if gcloud compute instances create "${NAME}" \
@@ -27,10 +48,38 @@ for ZONE in us-central1-a us-central1-b us-central1-c; do
       --metadata=install-nvidia-driver=True \
       --metadata-from-file=startup-script="${SCRIPT_DIR}/startup.sh" \
       --scopes=cloud-platform \
-      ${EXTRA[@]+"${EXTRA[@]}"}; then
-    echo ">> Created ${NAME} in ${ZONE}. Connect: gcloud compute ssh ${NAME} --zone ${ZONE} -- -A"
+      ${EXTRA[@]+"${EXTRA[@]}"} 2>"${ERRLOG}"; then
+    echo ">> Created ${NAME} in ${ZONE}."
+    if [[ "${NO_ADDRESS}" == "1" ]]; then
+      echo ""
+      echo ">> Connect (terminal):"
+      echo "   gcloud compute ssh ${NAME} --tunnel-through-iap --project ${PROJECT} --zone ${ZONE}"
+      echo ""
+      echo ">> Connect (VS Code): add this to ~/.ssh/config, then Remote-SSH to '${NAME}'"
+      echo "   Host ${NAME}"
+      echo "       HostName ${NAME}"
+      echo "       IdentityFile ~/.ssh/google_compute_engine"
+      echo "       User $(whoami)"
+      echo "       ProxyCommand gcloud compute start-iap-tunnel %h %p --listen-on-stdin --project=${PROJECT} --zone=${ZONE}"
+      echo ""
+      echo "   Run the terminal command once first: it generates ~/.ssh/google_compute_engine"
+      echo "   and prints the username to put in the User line."
+    else
+      echo ">> Connect: gcloud compute ssh ${NAME} --zone ${ZONE} -- -A"
+    fi
+    rm -f "${ERRLOG}"
     exit 0
   fi
+  cat "${ERRLOG}" >&2
 done
-echo "No L4 capacity in us-central1 right now (or quota missing). Retry later." >&2
+
+echo "" >&2
+echo "All zones failed. The real reason is in the gcloud error above. Common causes:" >&2
+echo "  ZONE_RESOURCE_POOL_EXHAUSTED  -> no L4 capacity; retry later or try --spot" >&2
+echo "  QUOTA_EXCEEDED                -> request NVIDIA_L4_GPUS + GPUS_ALL_REGIONS quota" >&2
+echo "  constraints/compute.vmExternalIpAccess -> org blocks public IPs (this is the" >&2
+echo "                                   default already; do not set NO_ADDRESS=0 at Columbia)" >&2
+rm -f "${ERRLOG}"
 exit 1
+VMEOF
+chmod +x scripts/gcp/create_vm.sh && bash -n scripts/gcp/create_vm.sh && echo "syntax OK"
