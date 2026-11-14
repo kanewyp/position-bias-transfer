@@ -1,4 +1,3 @@
-cat > scripts/gcp/setup_network.sh <<'NETEOF'
 #!/usr/bin/env bash
 # One-time per-project network setup for Columbia's GCP org policy
 # (constraints/compute.vmExternalIpAccess blocks public IPs on VMs).
@@ -71,5 +70,3 @@ fi
 
 echo ""
 echo ">> Network ready. Next:  bash scripts/gcp/create_vm.sh <vm-name>"
-NETEOF
-chmod +x scripts/gcp/setup_network.sh && bash -n scripts/gcp/setup_network.sh && echo "syntax OK"

@@ -1,4 +1,3 @@
-cat > scripts/gcp/create_vm.sh <<'VMEOF'
 #!/usr/bin/env bash
 # 1x NVIDIA L4 VM in us-central1; tries zones a, b, c (L4 stock-outs happen).
 # Usage: bash scripts/gcp/create_vm.sh <vm-name> [machine-type] [disk-gb] [--spot]
@@ -27,10 +26,22 @@ if [[ "${NO_ADDRESS}" == "1" ]]; then
   EXTRA+=(--no-address)
 fi
 # Pre-flight: a no-address VM without Cloud NAT has no internet and cannot install anything.
+# `routers nats list` needs an explicit --router, so check every router in the region.
 if [[ "${NO_ADDRESS}" == "1" ]]; then
-  if ! gcloud compute routers nats list --regions=us-central1 --format="value(name)" 2>/dev/null | grep -q .; then
-    echo "ERROR: no Cloud NAT in us-central1, so this VM would have no internet access." >&2
+  HAS_NAT=0
+  for R in $(gcloud compute routers list --regions=us-central1 --format="value(name)" 2>/dev/null); do
+    if gcloud compute routers nats list --router="${R}" --region=us-central1 \
+         --format="value(name)" 2>/dev/null | grep -q .; then
+      HAS_NAT=1
+      break
+    fi
+  done
+  if [[ "${HAS_NAT}" != "1" ]]; then
+    echo "ERROR: no Cloud NAT found on any router in us-central1, so this VM would have" >&2
+    echo "       no internet access (no uv, pip, HuggingFace or git)." >&2
     echo "       Run this once per project first:  bash scripts/gcp/setup_network.sh" >&2
+    echo "       Already ran it? Check with:" >&2
+    echo "         gcloud compute routers list --regions=us-central1" >&2
     exit 1
   fi
 fi
@@ -81,5 +92,3 @@ echo "  constraints/compute.vmExternalIpAccess -> org blocks public IPs (this is
 echo "                                   default already; do not set NO_ADDRESS=0 at Columbia)" >&2
 rm -f "${ERRLOG}"
 exit 1
-VMEOF
-chmod +x scripts/gcp/create_vm.sh && bash -n scripts/gcp/create_vm.sh && echo "syntax OK"
