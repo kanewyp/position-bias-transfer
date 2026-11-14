@@ -1,4 +1,4 @@
-"""Metric definitions (AGENT_BUILD_SPEC.md §11) - the ONLY implementation; tests pin them.
+"""Metric definitions (BUILD_GUIDE.md §11) - the ONLY implementation; tests pin them.
 
 Abstract hierarchy: primary B_pos; secondary F_flip; reported throughout A, A/B/Tie rates
 (first_rate, second_rate, tie_rate), invalid_rate, decisive_pair_coverage. Supplementary
@@ -88,7 +88,7 @@ def bootstrap_ci(
     ci: float = 0.95,
     seed: int = 0,
 ) -> dict[str, tuple[float, float]]:
-    """Percentile CIs from resampling prompt_id clusters (Spec §12). Unpaired; for paired
+    """Percentile CIs from resampling prompt_id clusters (BUILD_GUIDE §12). Unpaired; for paired
     comparisons resample the same clusters for both runs (add when E1 needs it)."""
     t = pair_table(pres, verdict_col)
     groups = [g.index.to_numpy() for _, g in t.groupby("prompt_id")]

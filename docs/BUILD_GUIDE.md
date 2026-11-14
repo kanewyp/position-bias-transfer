@@ -1,4 +1,4 @@
-# AGENT_BUILD_SPEC.md — Technical Implementation Guide
+# BUILD_GUIDE.md — Technical Implementation Guide
 **Position Bias Transfer in Distilled LLM Judges**
 
 > **For:** whoever writes code: the coding agent or a teammate.
@@ -107,7 +107,7 @@ experiments/<initials>-<topic>/               sandbox (ruff-excluded, no review)
 runs/                                          git-ignored; synced to gs://<bucket>/runs
 reports/                                       committed figures/tables + generating scripts
 tests/                                         tests for src/ only (CPU, < 1 min)
-docs/{PROJECT_GUIDE,AGENT_BUILD_SPEC,decisions,TEAM_SETUP}.md
+docs/{PROJECT_GUIDE,BUILD_GUIDE,decisions,TEAM_SETUP}.md
 ```
 
 ### 4.2 Promotion rule
@@ -158,21 +158,26 @@ runs/<experiment>/<condition>__s<seed>/
   - **Labels:** X = `response_a`, `human_label` = X if `winner_model_a == 1` else Y.
 - **6.2 IDs and dedup (implemented).** `norm_text` = NFKC → collapse whitespace → strip → lowercase (hashing only).
   `prompt_id = sha1(norm(prompt))[:16]`; `pair_id = sha1(prompt_id + "|" + sorted(sha1(norm(x)), sha1(norm(y))))[:16]`
-  (order-invariant); `drop_duplicates("pair_id")`, then sort by `pair_id`.
-  **To add (S1):** align duplicate labels to one orientation and drop groups whose labels conflict.
+  (order-invariant) for Arena. For duplicate Arena rows, align labels to the first row's response order;
+  drop groups whose aligned labels conflict, then sort by `pair_id`. MT-Bench IDs also include the
+  unordered model pair so repeated response text from distinct model comparisons remains unique.
 - **6.3 Split (implemented, `split_by_prompt`).** `u = int(sha1(prompt_id + "|" + salt), 16) % 10000 / 10000`;
   train if u < 0.7, val if u < 0.8, else test. **Training subset of size N** = the first N train pairs in `pair_id` order (nested across N).
-- **6.4 MT-Bench (S1).**
+- **6.4 MT-Bench (implemented, `data.prepare_mtbench` / `data.load_mtbench`).**
   - Load split `human`, keep `turn == 1`, and take the first user message and first assistant message from each conversation.
   - X = the alphabetically first model of the pair; majority vote per unordered (question_id, model pair); ties or no majority → TIE.
   - `prompt_id = "mtb-q{question_id}"`; keep `n_votes`.
-- **6.5 Overlap exclusion (S1).** Remove Arena pairs whose prompt matches any MT-Bench turn-1 question: exact `norm_text`
+- **6.5 Overlap exclusion (implemented, `data.exclude_arena_overlaps`).** Remove Arena pairs whose prompt matches any MT-Bench turn-1 question: exact `norm_text`
   match, or character 5-gram Jaccard ≥ 0.6, or containment ≥ 0.8 (brute force over 80 questions).
-- **6.6 Length filter (in `reference_e2e.py`; move into S1 data prep).** Keep a pair iff
+- **6.6 Length filter (implemented, `data.add_token_lengths` / `data.freeze_pairs`).** Keep a pair iff
   `max(len(prompt_ids(XY)), len(prompt_ids(YX))) ≤ D2`, using the student tokenizer. Assert that teacher and
   student tokenizers produce identical IDs on 50 samples (Qwen2.5 shares one tokenizer).
-- **6.7 Frozen artifact (S1).** `data/pairs_v1.parquet` (`PAIR_COLUMNS` + `split` + `source` + `n_tokens_xy/yx`),
-  pushed to the bucket, plus `reports/data_funnel.md` with counts after every filter. All later slices load this file.
+- **6.7 Frozen artifact (implemented by `experiments/kw-data-freeze/freeze_pairs.py`).**
+  `data/pairs_v1.parquet` (`PAIR_COLUMNS` + `split` + `source` + `n_tokens_xy/yx` + `n_votes`),
+  uploaded with `--upload` to the shared bucket, plus `reports/data_funnel.md` with counts after every filter.
+  All later slices load this file. Generate it with
+  `uv run --extra ml python experiments/kw-data-freeze/freeze_pairs.py`; outputs are never overwritten
+  unless `--overwrite` is supplied.
 
 ---
 
@@ -366,8 +371,8 @@ runs/<experiment>/<condition>__s<seed>/
 | S4 | 1 person | §9.4 corruption + E2 loop | `runs/e2/{dir,noise}-q*__s*`; §9.4 invariant tests pass | Nov 18–22 |
 | S5 | 1 person | `reports/collect.py`, paired bootstrap (§12), E1/E2 figures | tables in `reports/`; paired-CI tests | Nov 22 |
 | S6 | 2 persons | §9.3, §9.5–9.7 + E3 runs | `runs/e3/*`; H2 and H3 tables | Nov 23–30 |
-| S7 | 1 person | E5 ood evaluations / E4 throughput and cost | E5 and E4 tables | Nov 23–Dec 3 |
-| S8 | all | figures, slides (Dec 8–9), report and code (Dec 10–18) | — | Dec 1–18 |
+| S7 | 1 person | E5 ood evaluations / E4 throughput and cost | E5 OOD tables by Nov 30 | Nov 23–30 |
+| S8 | all | slides (Dec 8–9), report and code (Dec 10–18) | — | Dec 8–18 |
 
 ---
 

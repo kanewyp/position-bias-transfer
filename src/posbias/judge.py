@@ -2,7 +2,7 @@
 
 HFJudge is the reference implementation (any HF causal LM: Qwen2.5-0.5B on a laptop, 1.5B students,
 LoRA adapters via peft). For the 7B teacher at scale, add a vLLM judge with the SAME output columns
-(AGENT_BUILD_SPEC.md §8) - metrics code does not change.
+(BUILD_GUIDE.md §8) - metrics code does not change.
 
 Output columns added to the presentations frame:
   lp_a, lp_b, lp_c    log-probs of the verdict tokens under the full vocabulary

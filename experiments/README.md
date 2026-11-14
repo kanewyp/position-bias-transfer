@@ -5,7 +5,7 @@ Scripts, notebooks, scratch - anything goes; no review, no lint, no tests requir
 
 Start by copying `scripts/reference_e2e.py` and changing one step. Write outputs to
 `runs/<experiment>/<condition>__s<seed>/eval/<split>/` with the same three files, so anyone can
-recompute metrics (contract: README rule 4, AGENT_BUILD_SPEC.md §4.3).
+recompute metrics (contract: README rule 4, BUILD_GUIDE.md §4.3).
 
 **Promote** a function into `src/posbias/` (with a test, in a reviewed PR) when a second experiment
 or a second person needs it. Do not import one experiment folder from another.

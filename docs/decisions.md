@@ -2,7 +2,7 @@
 
 Source of truth: the project abstract. Tags: **(abstract)** = stated in the abstract;
 **(staff)** = added to answer the course staff's comments; **(impl)** = implementation choice the
-abstract leaves open. Full rules: AGENT_BUILD_SPEC.md §3.
+abstract leaves open. Full rules: BUILD_GUIDE.md §3.
 
 ## Frozen definitions (change only with team agreement + a log line)
 - **Models (abstract):** teacher Qwen2.5-7B-Instruct, frozen, served with vLLM; student
@@ -11,7 +11,8 @@ abstract leaves open. Full rules: AGENT_BUILD_SPEC.md §3.
   train/val/in-distribution test; MT-Bench Human Judgments (turn 1) held out as OOD.
   (impl) single-turn Arena pairs with a decisive human vote; 70/10/20 split; drop (never truncate)
   pairs over the token limit in either order; MT-Bench votes by majority; Arena prompts overlapping
-  MT-Bench removed.
+  MT-Bench removed; MT-Bench pair IDs include the unordered model pair to distinguish repeated
+  response text across different comparisons.
 - **Presentations (abstract):** every pair is judged in both orders, in training and evaluation.
 - **Verdict (impl):** forced assistant prefix `[[`; next token A=FIRST, B=SECOND, C=TIE. A greedy token
   outside {A,B,C} = INVALID (primary). Argmax over {A,B,C} = constrained (sensitivity; also the Text label).
@@ -47,6 +48,7 @@ abstract leaves open. Full rules: AGENT_BUILD_SPEC.md §3.
 | D12 | Arena scope | single-turn, decisive human votes only | 1 person | Nov 15 |
 
 ## Log (newest first; one line each: date - decision - why)
+- 2026-11-14 - MT-Bench pair IDs include the unordered model pair because identical response text can occur in distinct judged comparisons - preserve unique evaluation pairs.
 - 2026-11-13 - Abstract is the source of truth; planning-note deviations reverted (teacher is
   Qwen2.5-7B-Instruct, one VM type, abstract metric hierarchy and timeline) - team decision.
 - 2026-11-13 - Difficulty-matched control added to E3 next to the size-matched one - staff comment.

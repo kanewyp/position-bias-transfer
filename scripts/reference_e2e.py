@@ -10,7 +10,7 @@ Examples
   python scripts/reference_e2e.py --data arena --split test --judge Qwen/Qwen2.5-1.5B-Instruct \
       --out runs/e1/base__s0/eval/test
 
-Outputs (run-folder contract, README rule 4 / Spec §4.3): config.json, presentations.parquet,
+Outputs (run-folder contract, README rule 4 / BUILD_GUIDE §4.3): config.json, presentations.parquet,
 metrics.json in the --out folder (an eval/<split>/ folder inside the run folder).
 """
 

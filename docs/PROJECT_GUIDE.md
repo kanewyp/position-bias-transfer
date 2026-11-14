@@ -180,9 +180,10 @@ reports/       final figures/tables + the scripts that make them
    set of size N is "the first N train pairs in `pair_id` order", so smaller N is always a subset of larger N.
 5. Drop (never truncate) pairs whose judge prompt is longer than 2048 tokens in either order. Truncating
    could cut one answer but not the other.
-6. **To add (S1):** MT-Bench turn 1 with a majority vote over annotators; removal of Arena prompts that
-   overlap MT-Bench questions; and a **frozen data file plus funnel report** that everyone loads instead
-   of recomputing.
+6. MT-Bench uses the `human` split, turn 1, with a majority vote per question/model pair. Remove
+   overlapping Arena prompts, then freeze `data/pairs_v1.parquet` with the split, source and token
+   lengths, plus MT-Bench vote counts. The preparation script writes `reports/data_funnel.md`.
+   Later experiment slices load this artifact rather than re-filtering source datasets.
 
 **Check when reviewing:** the funnel counts look plausible (expect roughly 20–30k usable Arena pairs);
 no `prompt_id` appears in two splits.
@@ -363,14 +364,13 @@ We build in **vertical slices**: each one ends with run folders anyone can analy
 | S4 E2 | 1 person (writing, E2 pipeline) | corruption builder + loop → `runs/e2/*` | Nov 18–22 |
 | S5 analysis | 1 person (statistics, figures) | `reports/collect.py`, paired bootstrap, E1/E2 tables and figures | Nov 22 (TA checkpoint) |
 | S6 E3 | 1 person (soft) + 1 person (filters) | `runs/e3/*` | Nov 23–30 |
-| S7 E5 / E4 | 1 person | OOD evaluations; throughput and cost | Nov 23–Dec 3 |
-| S8 write-up | all | figures and slides | Dec 1–7 |
+| S7 E5 / E4 | 1 person | OOD evaluations; throughput and cost | Nov 23–30 |
+| S8 write-up | all | figures, slides, report and code | Dec 8–18 |
 
 **Abstract milestones:**
 - Nov 7–15: quota, teacher verdicts, E1 baselines. We're compressing these into Nov 13–18.
 - Nov 16–22: E2 dose runs and the TA checkpoint.
 - Nov 23–30: E3 recipe and MT-Bench OOD.
-- Dec 1–7: figures and slides.
 - **Dec 8–9: slides due and presentation.**
 - Dec 10–18: final report and code.
 
@@ -399,7 +399,7 @@ The responses in both datasets were produced by third-party models; our use is a
 | Risk | Fallback |
 |---|---|
 | Student inherits teacher bias and the filter doesn't beat the random subset | Clean negative result: report the dose-response and frontier with calibrated intervals ("distillation is a bias transfer channel the tested recipe does not break") |
-| Teacher too large for one L4 | Drop to a smaller Qwen2.5 variant (note: Qwen2.5-3B uses the `qwen-research` licence) |
+| 7B teacher loading exceeds VM CPU RAM | Recreate the teacher VM as `g2-standard-8`; keep the frozen Qwen2.5-7B-Instruct teacher |
 | Soft-label distillation unstable at 1.5B | Text-only remains primary |
 | Spot preemption | Reserve credits + 30-minute checkpoints |
 | Prior-art collision | Pivot the headline to the dose-response and the matched-agreement frontier |

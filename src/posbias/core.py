@@ -1,4 +1,4 @@
-"""Single source of truth for orders, slots, the judge prompt and verdict tokens (Spec §2, §7).
+"""Single source of truth for orders, slots, the judge prompt and verdict tokens (BUILD_GUIDE §2, §7).
 
 A pair has two responses with content identities X (original "a") and Y (original "b").
 Order XY shows X first; YX shows Y first. Judges answer in slots (FIRST/SECOND/TIE); humans in
