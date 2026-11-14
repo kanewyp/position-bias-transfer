@@ -1,0 +1,58 @@
+# Decisions
+
+Source of truth: the project abstract. Tags: **(abstract)** = stated in the abstract;
+**(staff)** = added to answer the course staff's comments; **(impl)** = implementation choice the
+abstract leaves open. Full rules: AGENT_BUILD_SPEC.md §3.
+
+## Frozen definitions (change only with team agreement + a log line)
+- **Models (abstract):** teacher Qwen2.5-7B-Instruct, frozen, served with vLLM; student
+  Qwen2.5-1.5B-Instruct trained with LoRA from one fixed checkpoint under a matched update budget.
+- **Data (abstract):** Chatbot Arena Human Preference 55k, deduplicated, split by prompt into
+  train/val/in-distribution test; MT-Bench Human Judgments (turn 1) held out as OOD.
+  (impl) single-turn Arena pairs with a decisive human vote; 70/10/20 split; drop (never truncate)
+  pairs over the token limit in either order; MT-Bench votes by majority; Arena prompts overlapping
+  MT-Bench removed.
+- **Presentations (abstract):** every pair is judged in both orders, in training and evaluation.
+- **Verdict (impl):** forced assistant prefix `[[`; next token A=FIRST, B=SECOND, C=TIE. A greedy token
+  outside {A,B,C} = INVALID (primary). Argmax over {A,B,C} = constrained (sensitivity; also the Text label).
+- **Metrics (abstract):** primary B_pos (first minus second selection rate, ties zero); secondary
+  F_flip (choice reversal); reported throughout: human agreement A, A/B/Tie rates, invalid rate,
+  decisive-pair coverage. (staff) A counts ties and invalid outputs as failures on decisive human
+  labels. Exact formulas: `src/posbias/metrics.py`.
+- **E2 corruption (staff):** unit of q = fraction of decisive train *pairs*; one permutation per seed;
+  treated = first round(q*|D|) pairs (nested across q); directional = FIRST in both orders;
+  noise = alternate FIRST/SECOND along the permutation; same treated pairs in both conditions, so both
+  flip exactly one of the two presentations of every treated pair (equal disagreement with gold).
+  Training-label B_pos = q (directional) and ~0 (noise). q=0 is the Gold condition.
+- **Text vs logit (abstract + staff):** teacher probabilities = vLLM log-probs of A/B/C after `[[`,
+  per order (never order-averaged for training); Soft(T) target = softmax(logprobs / T) over A/B/C,
+  T in {1, 2, 4}; loss = T^2 * KL at the verdict position only; Text = same loss with the one-hot
+  argmax target. Same pairs, prompt, LoRA, optimizer, steps, batch, seeds for every condition.
+  T* chosen by validation A. Low-confidence = bottom tercile of order-averaged teacher max probability
+  (cut points fit on val).
+- **Bias-aware recipe (abstract + staff):** Text on teacher swap-consistent decisive pairs vs a
+  size-matched random subset (abstract) and a difficulty-matched subset sampled within teacher-confidence
+  x length-gap strata (staff).
+- **Statistics (abstract + staff):** three seeds per key condition; bootstrap CIs clustered by prompt
+  (paired when comparing runs on the same pairs). Matched agreement: lower 90% paired bound of
+  (A_a - A_b) > -0.02 and decisive-pair coverage within 3 points.
+- **Selection (abstract):** temperatures and filters chosen on validation only.
+
+## Open implementation choices (owner, decide by)
+| ID | Question | Default | Owner | By |
+|---|---|---|---|---|
+| D2 | Max prompt tokens | 2048 | 1 person | Nov 15 |
+| D4 | Train pairs N / steps / effective batch | 8000 / 500 / 32 (pilot sets) | 1 person | Nov 15 pilot |
+| D11 | Learning rate | 1e-4 (pilot grid 5e-5, 1e-4, 2e-4 on Text, val A) | 1 person | Nov 16 |
+| D12 | Arena scope | single-turn, decisive human votes only | 1 person | Nov 15 |
+
+## Log (newest first; one line each: date - decision - why)
+- 2026-11-13 - Abstract is the source of truth; planning-note deviations reverted (teacher is
+  Qwen2.5-7B-Instruct, one VM type, abstract metric hierarchy and timeline) - team decision.
+- 2026-11-13 - Difficulty-matched control added to E3 next to the size-matched one - staff comment.
+- 2026-11-13 - E2 is 27 runs, not 30: q=0 is identical for both modes and equals E1 Gold - staff
+  comment on compute.
+- 2026-11-13 - Lean repo (core + one reference script) instead of a full skeleton - delivery speed.
+- 2026-11-13 - All VMs g2-standard-4 (1x L4, ~$0.71/h, us-central1, as in the abstract); image
+  common-cu129-ubuntu-2204-nvidia-580 (CUDA 13 wheels need driver 580). g2-standard-8 only if the
+  7B teacher fails to load with 16 GB RAM.

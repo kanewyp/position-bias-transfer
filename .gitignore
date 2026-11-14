@@ -1,0 +1,19 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv*/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.env
+# Leading "/" = repo root only (otherwise "data/" would also match src/posbias/data*)
+/runs/
+/data/
+*.parquet
+*.safetensors
+*.bin
+*.pt
+wandb/
+.DS_Store
+.vscode/
+.idea/
