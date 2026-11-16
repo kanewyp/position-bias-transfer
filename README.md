@@ -19,6 +19,7 @@ make test
 | [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md) | technical implementation guide: exact rules (same section numbers) |
 | [docs/decisions.md](docs/decisions.md) | frozen definitions, open choices, decision log |
 | [docs/TEAM_SETUP.md](docs/TEAM_SETUP.md) | laptop + GCP + GPU VM setup |
+| [docs/EXPERIMENT_QUICKSTART.md](docs/EXPERIMENT_QUICKSTART.md) | copyable commands for starting experiments with the shared code |
 
 The project abstract is the source of truth; the guides add only the refinements the course staff
 asked for, plus clearly labelled implementation choices.
