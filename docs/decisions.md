@@ -58,3 +58,34 @@ abstract leaves open. Full rules: BUILD_GUIDE.md §3.
 - 2026-11-13 - All VMs g2-standard-4 (1x L4, ~$0.71/h, us-central1, as in the abstract); image
   common-cu129-ubuntu-2204-nvidia-580 (CUDA 13 wheels need driver 580). g2-standard-8 only if the
   7B teacher fails to load with 16 GB RAM.
+
+## Midpoint office-hour questions (2026-11-16)
+
+Context: data preparation and the tested evaluation skeleton are ready, but no model experiments
+have been run. These are questions for guidance, not changes to the frozen plan.
+
+1. **What should be our main contribution, and what should we prioritize?**
+   We have bias transmission (E1), controlled corruption (E2), training recipes (E3), efficiency
+   (E4), and OOD evaluation (E5). Given the remaining time, which evidence would make the strongest
+   coherent project, and what should remain supporting work if compute is tight?
+
+2. **Does our E2 control isolate position bias well enough?**
+   Directional and noise conditions change equally many labels on the same pairs. However,
+   both make treated pairs order-inconsistent, while directional labels also make FIRST more common.
+   Is this sufficient to study learning position preference, and where should we stop short of
+   claiming it explains bias transfer from a real teacher?
+
+3. **Is verdict-only distillation the right scope for our research claim?**
+   Both recipes train only the A/B/C verdict: Text uses a one-hot target; Soft uses teacher
+   probabilities over those three tokens, not rationales or full-vocabulary targets. Is this a
+   meaningful hard-vs-soft distillation comparison for LLM judges, and how should we frame its limits?
+
+4. **Are the filtering controls convincing enough?**
+   Swap filtering keeps consistent teacher decisions, which may also select easier or different
+   examples. We control subset size, teacher confidence, and response-length gap. What important
+   alternative explanation could remain if filtering improves bias and human agreement?
+
+5. **How should we interpret weak or negative findings?**
+   A teacher may have little net first-position preference, or opposite preferences may cancel
+   across questions even when swap reversals are common. With B_pos primary and F_flip secondary,
+   what evidence would justify a useful conclusion rather than a claim that the judge is unbiased?
