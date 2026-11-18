@@ -20,6 +20,7 @@ make test
 | [docs/decisions.md](docs/decisions.md) | frozen definitions, open choices, decision log |
 | [docs/TEAM_SETUP.md](docs/TEAM_SETUP.md) | laptop + GCP + GPU VM setup |
 | [docs/EXPERIMENT_QUICKSTART.md](docs/EXPERIMENT_QUICKSTART.md) | copyable commands for starting experiments with the shared code |
+| [docs/PRIVACY_REVIEW.md](docs/PRIVACY_REVIEW.md) | privacy and artifact checklist before pushing or opening a PR |
 
 The project abstract is the source of truth; the guides add only the refinements the course staff
 asked for, plus clearly labelled implementation choices.
