@@ -90,6 +90,17 @@ bash scripts/gcp/create_vm.sh "$VM_NAME"
 
 The script tries zones in `us-central1` and prints the zone in which the VM was created. It creates a `g2-standard-4` with one L4 and no public IP.
 
+**All three zones failed with `ZONE_RESOURCE_POOL_EXHAUSTED`?** This means GCP has no free L4
+capacity anywhere in `us-central1` right now, for any customer — it is not quota and not
+another teammate's VM (everyone has their own project). There is no automatic queue for a
+plain `create_vm.sh` run, so either retry later, or add `--flex` to queue the request and
+auto-create the VM once capacity frees up (uses Dynamic Workload Scheduler's Flex Start mode;
+see the comment header in `scripts/gcp/create_vm.sh` for how to tune the wait/run duration):
+
+```bash
+bash scripts/gcp/create_vm.sh "$VM_NAME" g2-standard-4 100 --flex
+```
+
 Use the printed zone in this IAP SSH command:
 
 ```bash
@@ -125,3 +136,28 @@ gcloud compute instances stop "YOUR_VM_NAME" \
 ```
 
 The VM also has a 60-minute idle auto-shutdown, but do not rely on it instead of stopping the VM yourself. Remember that Cloud NAT continues to cost about $1/day until deleted.
+
+**Restarting a stopped VM is not guaranteed either.** Per Google's own docs: "Stopping a compute
+instance releases its compute resources back to the zone. You can only restart the instance if
+the zone has sufficient available resources." A VM you created successfully last week can still
+fail to `gcloud compute instances start` this week if that zone is stocked out again — the same
+`ZONE_RESOURCE_POOL_EXHAUSTED` error can resurface. If `start` fails, delete the VM and recreate
+it with `create_vm.sh` (retrying zones, `--spot`, or `--flex`) rather than waiting on one zone.
+
+## 7. Realistic expectations for weekly experiments
+
+- **No step here guarantees a VM.** `--flex` and `--spot` both reduce, but do not eliminate, the
+  chance of a capacity failure — budget time each week for the possibility of a retry or an
+  all-zones failure, especially during peak weekday hours.
+- **Budget math (check current prices before relying on these):** as of this writing,
+  `g2-standard-4` + 1x L4 is about **$0.71/hr on-demand**, **~$0.56/hr with `--flex`**, and
+  **~$0.42/hr with `--spot`** in `us-central1` ([accelerator-optimized pricing](https://cloud.google.com/products/compute/pricing/accelerator-optimized)).
+  Across a semester, **Cloud NAT's ~$1/day adds up fast** (~$30/month) if left running
+  continuously — this alone can consume a large share of a $100 credit. Delete it
+  (`bash scripts/gcp/setup_network.sh --delete`) between weekly sessions or long breaks, and
+  re-run `setup_network.sh` before the next VM.
+- **Prefer fewer, longer VM sessions over many short-lived ones.** Every new `create_vm.sh` run
+  (and every VM restart) re-enters the capacity lottery; batching a week's experiments into one
+  sitting reduces how often you're exposed to a stock-out.
+- **Track spend weekly** in the GCP Billing console against your budget alerts (set up in step 2)
+  so a bad week doesn't quietly burn through the $100 credit before results are in.
