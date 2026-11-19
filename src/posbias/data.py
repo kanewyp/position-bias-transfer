@@ -291,9 +291,7 @@ def exclude_arena_overlaps(arena: pd.DataFrame, mtbench: pd.DataFrame) -> pd.Dat
             overlap = True
         elif grams:
             intersections = Counter(
-                candidate
-                for gram in grams
-                for candidate in gram_index.get(gram, ())
+                candidate for gram in grams for candidate in gram_index.get(gram, ())
             )
             size = len(grams)
             for candidate, intersection in intersections.items():
@@ -345,9 +343,7 @@ def freeze_pairs(
     pairs = pd.concat([arena, mtbench], ignore_index=True, sort=False)
     pairs = add_token_lengths(pairs, tokenizer)
     before_length_filter = len(pairs)
-    pairs = pairs[
-        (pairs["n_tokens_xy"] <= max_tokens) & (pairs["n_tokens_yx"] <= max_tokens)
-    ]
+    pairs = pairs[(pairs["n_tokens_xy"] <= max_tokens) & (pairs["n_tokens_yx"] <= max_tokens)]
     counts = {
         "overlap_excluded": overlap_excluded,
         "after_overlap": len(arena) + len(mtbench),
