@@ -7,6 +7,10 @@ Usage:
   uv run python experiments/kw-e1/03_train.py --condition text --seed 0
 """
 
+import os
+
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+
 from __future__ import annotations
 
 import argparse
@@ -140,6 +144,33 @@ def batch_to_tensors(
     return x.to(device), mask.to(device), torch.tensor(lengths, device=device), targets.to(device)
 
 
+def backward_with_oom_retry(forward_fn, idx: np.ndarray, total_divisor: float) -> float:
+    """Run forward_fn(idx) -> loss (mean over idx) and backward it with weight len(idx)/total_divisor.
+    On CUDA OOM, recursively halve idx and retry each half with a correspondingly scaled weight, so
+    the TOTAL gradient contribution across all pieces is mathematically IDENTICAL to running idx as
+    one batch. No example is ever skipped or re-weighted differently -- required for BUILD_GUIDE
+    §10.4's matched-budget comparison across conditions/seeds to stay valid even if a transient OOM
+    forces a smaller physical batch size.
+    """
+    weight = len(idx) / total_divisor
+    try:
+        loss = forward_fn(idx)
+        (loss * weight).backward()
+        return float(loss.item())
+    except torch.cuda.OutOfMemoryError:
+        torch.cuda.empty_cache()
+        if len(idx) <= 1:
+            raise RuntimeError(
+                "OOM even at a single example; this sequence length exceeds the VM's GPU "
+                "memory regardless of batch size. Recreate the VM with more memory (g2-standard-8)."
+            ) from None
+        mid = len(idx) // 2
+        left, right = idx[:mid], idx[mid:]
+        loss_left = backward_with_oom_retry(forward_fn, left, total_divisor)
+        loss_right = backward_with_oom_retry(forward_fn, right, total_divisor)
+        return (loss_left * len(left) + loss_right * len(right)) / len(idx)
+
+
 def save_checkpoint(path: Path, model: Any, optimizer: Any, scheduler: Any, step: int, schedule_pos: int) -> None:
     path.mkdir(parents=True, exist_ok=True)
     model.save_pretrained(path / "adapter")
@@ -246,16 +277,19 @@ def main() -> None:
         while step < args.steps and schedule_pos < len(schedule):
             idx = schedule[schedule_pos]
             schedule_pos += 1
-            x, mask, lengths, targets = batch_to_tensors(table, idx, prompt_ids_col, pad_id, device)
 
-            h = model.get_decoder()(input_ids=x, attention_mask=mask).last_hidden_state
-            last = gather_at_verdict_position(h, lengths)
-            lm_head_weight = model.get_output_embeddings().weight[verdict_ids]
-            z = last.float() @ lm_head_weight.float().T  # (B, 3): never full vocab
-            loss = verdict_loss(z, targets, tau=tau)
-            (loss / accumulation_steps).backward()
+            def _forward(sub_idx: np.ndarray) -> torch.Tensor:
+                x_sub, mask_sub, lengths_sub, targets_sub = batch_to_tensors(
+                    table, sub_idx, prompt_ids_col, pad_id, device
+                )
+                h = model.get_decoder()(input_ids=x_sub, attention_mask=mask_sub).last_hidden_state
+                last = gather_at_verdict_position(h, lengths_sub)
+                lm_head_weight = model.get_output_embeddings().weight[verdict_ids]
+                z = last.float() @ lm_head_weight.float().T  # (B, 3): never full vocab
+                return verdict_loss(z, targets_sub, tau=tau)
+
+            last_loss = backward_with_oom_retry(_forward, idx, accumulation_steps)
             micro_in_step += 1
-            last_loss = float(loss.item())
 
             if micro_in_step == accumulation_steps:
                 torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
