@@ -111,7 +111,7 @@ class HFJudge:
     def prompt_ids(self, prompt: str, response_x: str, response_y: str, order: str) -> list[int]:
         """Chat-template text -> ids, then APPEND the prefix ids (never re-tokenize joined text)."""
         return _prompt_ids(self.tok, self.prefix_ids, prompt, response_x, response_y, order)
-    
+
     def score(self, pres: pd.DataFrame) -> pd.DataFrame:
         import torch
 

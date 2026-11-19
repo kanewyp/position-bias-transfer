@@ -280,8 +280,6 @@ def test_freeze_pairs_adds_both_order_lengths_and_splits():
         "length_excluded": 0,
         "frozen": 2,
     }
-    too_short_limit, length_funnel = freeze_pairs(
-        arena, mtbench, _LengthTokenizer(), max_tokens=10
-    )
+    too_short_limit, length_funnel = freeze_pairs(arena, mtbench, _LengthTokenizer(), max_tokens=10)
     assert too_short_limit.empty
     assert length_funnel["length_excluded"] == 2
