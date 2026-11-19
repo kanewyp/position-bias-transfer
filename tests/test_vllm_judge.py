@@ -64,15 +64,15 @@ class _FakeLLM:
         self.topk_outputs, self.exact_logprob = topk_outputs, exact_logprob
         self.calls: list[tuple[list, object]] = []
 
-    def generate(self, prompt_token_ids, sampling_params, lora_request=None, use_tqdm=True):
-        self.calls.append((prompt_token_ids, sampling_params))
+    def generate(self, prompts, sampling_params, lora_request=None, use_tqdm=True):
+        self.calls.append((prompts, sampling_params))
         if sampling_params.prompt_logprobs is not None:
             return [
                 _Output(
                     outputs=[_Completion([0], [{}])],
                     prompt_logprobs=[None, {ids[-1]: _Logprob(self.exact_logprob)}],
                 )
-                for ids in prompt_token_ids
+                for ids in prompts
             ]
         return self.topk_outputs
 

@@ -216,7 +216,11 @@ class VLLMJudge:
             engine_kwargs.setdefault("max_lora_rank", 16)
         llm = LLM(model=model_id, max_model_len=max_model_len, **engine_kwargs)
         tok = AutoTokenizer.from_pretrained(tokenizer_id or model_id)
-        lora_request = LoRARequest("adapter", 1, lora_path) if lora_path else None
+        lora_request = (
+            LoRARequest(lora_name="adapter", lora_int_id=1, lora_path=lora_path)
+            if lora_path
+            else None
+        )
         return cls(llm, tok, max_tokens=max_model_len - 16, lora_request=lora_request)
 
     def prompt_ids(self, prompt: str, response_x: str, response_y: str, order: str) -> list[int]:
@@ -234,7 +238,7 @@ class VLLMJudge:
             raise ValueError(f"{len(too_long)} presentations exceed max_tokens; filter pairs first")
 
         outputs = self.llm.generate(
-            prompt_token_ids=ids,
+            prompts=ids,
             sampling_params=SamplingParams(max_tokens=1, temperature=0, logprobs=20),
             lora_request=self.lora_request,
             use_tqdm=False,
@@ -248,7 +252,7 @@ class VLLMJudge:
         if missing:
             exact_prompts = [ids[i] + [self.verdict_ids[k]] for i, k in missing]
             exact_out = self.llm.generate(
-                prompt_token_ids=exact_prompts,
+                prompts=exact_prompts,
                 sampling_params=SamplingParams(max_tokens=1, temperature=0, prompt_logprobs=1),
                 lora_request=self.lora_request,
                 use_tqdm=False,
