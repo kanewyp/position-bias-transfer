@@ -33,6 +33,30 @@ def _attach(pres: pd.DataFrame, lps: np.ndarray, greedy: list[str]) -> pd.DataFr
     return out
 
 
+def _verdict_ids(tokenizer: Any) -> list[int]:
+    """Resolve A/B/C to single token ids (shared by HFJudge and VLLMJudge)."""
+    ids = []
+    for letter in LETTERS:
+        enc = tokenizer.encode(letter, add_special_tokens=False)
+        if len(enc) != 1:
+            raise ValueError(f"verdict letter {letter!r} is not a single token: {enc}")
+        ids.append(enc[0])
+    return ids
+
+
+def _prompt_ids(
+    tok: Any, prefix_ids: list[int], prompt: str, response_x: str, response_y: str, order: str
+) -> list[int]:
+    """Chat-template text -> ids, then APPEND the prefix ids (never re-tokenize joined text).
+    Shared by HFJudge and VLLMJudge (BUILD_GUIDE §8.3: "same routine as HFJudge.prompt_ids")."""
+    text = tok.apply_chat_template(
+        build_messages(prompt, response_x, response_y, order),
+        tokenize=False,
+        add_generation_prompt=True,
+    )
+    return list(tok(text, add_special_tokens=False)["input_ids"]) + prefix_ids
+
+
 class FakeJudge:
     """Deterministic judges for tests/demos: 'first', 'second', 'oracle' (always right), 'random'."""
 
@@ -66,12 +90,7 @@ class HFJudge:
         self.model, self.tok = model.eval(), tokenizer
         self.batch_size, self.max_tokens = batch_size, max_tokens
         self.prefix_ids = tokenizer.encode(ASSISTANT_PREFIX, add_special_tokens=False)
-        self.verdict_ids = []
-        for letter in LETTERS:
-            ids = tokenizer.encode(letter, add_special_tokens=False)
-            if len(ids) != 1:
-                raise ValueError(f"verdict letter {letter!r} is not a single token: {ids}")
-            self.verdict_ids.append(ids[0])
+        self.verdict_ids = _verdict_ids(tokenizer)
         self.pad_id = tokenizer.pad_token_id
         if self.pad_id is None:
             self.pad_id = tokenizer.eos_token_id
@@ -91,13 +110,8 @@ class HFJudge:
 
     def prompt_ids(self, prompt: str, response_x: str, response_y: str, order: str) -> list[int]:
         """Chat-template text -> ids, then APPEND the prefix ids (never re-tokenize joined text)."""
-        text = self.tok.apply_chat_template(
-            build_messages(prompt, response_x, response_y, order),
-            tokenize=False,
-            add_generation_prompt=True,
-        )
-        return list(self.tok(text, add_special_tokens=False)["input_ids"]) + self.prefix_ids
-
+        return _prompt_ids(self.tok, self.prefix_ids, prompt, response_x, response_y, order)
+    
     def score(self, pres: pd.DataFrame) -> pd.DataFrame:
         import torch
 
@@ -137,3 +151,112 @@ class HFJudge:
                     else str(Slot.INVALID)
                 )
         return _attach(pres, lps, greedy)
+
+
+def _parse_generate_logprobs(
+    outputs: list[Any], verdict_ids: list[int]
+) -> tuple[np.ndarray, list[str]]:
+    """Pure parser for vLLM's SamplingParams(max_tokens=1, logprobs=K) outputs (BUILD_GUIDE §8.3).
+    Testable without a real engine: outputs[i].outputs[0] needs only .token_ids[0] (the
+    greedy-sampled token, exact regardless of K since temperature=0) and .logprobs[0]
+    ({token_id: Logprob(logprob=...)}, always including the sampled token plus the top K).
+    NaN in the returned lps marks a verdict letter missing from the top K: resolve with the
+    exact fallback (score() does this), never report it as-is.
+    """
+    n = len(outputs)
+    lps = np.full((n, 3), np.nan)
+    greedy = [str(Slot.INVALID)] * n
+    for i, out in enumerate(outputs):
+        completion = out.outputs[0]
+        top_id = completion.token_ids[0]
+        logprob_map = completion.logprobs[0]
+        if top_id in verdict_ids:
+            greedy[i] = str(VERDICT_TO_SLOT[LETTERS[verdict_ids.index(top_id)]])
+        for k, vid in enumerate(verdict_ids):
+            if vid in logprob_map:
+                lps[i, k] = logprob_map[vid].logprob
+    return lps, greedy
+
+
+class VLLMJudge:
+    """Scores with vLLM (BUILD_GUIDE §8.3): the teacher's serving path, and the path every
+    FINAL reported number uses (§8.5 - HFJudge is for development/cross-check only).
+    Same output contract as HFJudge/FakeJudge, plus `scoring_method` ("topk" or "exact"):
+    report its mean (== 1 - fallback rate) alongside the metrics.
+    """
+
+    def __init__(
+        self, llm: Any, tokenizer: Any, max_tokens: int = 2048, lora_request: Any | None = None
+    ) -> None:
+        self.llm, self.tok = llm, tokenizer
+        self.max_tokens, self.lora_request = max_tokens, lora_request
+        self.prefix_ids = tokenizer.encode(ASSISTANT_PREFIX, add_special_tokens=False)
+        self.verdict_ids = _verdict_ids(tokenizer)
+
+    @classmethod
+    def from_pretrained(
+        cls,
+        model_id: str,
+        max_model_len: int,
+        lora_path: str | None = None,
+        tokenizer_id: str | None = None,
+        **engine_kwargs: Any,
+    ) -> VLLMJudge:
+        """BUILD_GUIDE §8.3 engine defaults; pass overrides (e.g. gpu_memory_utilization) via kwargs."""
+        from transformers import AutoTokenizer
+        from vllm import LLM
+        from vllm.lora.request import LoRARequest
+
+        engine_kwargs.setdefault("dtype", "bfloat16")
+        engine_kwargs.setdefault("gpu_memory_utilization", 0.9)
+        engine_kwargs.setdefault("enable_prefix_caching", True)
+        engine_kwargs.setdefault("max_logprobs", 20)
+        if lora_path is not None:
+            engine_kwargs.setdefault("enable_lora", True)
+            engine_kwargs.setdefault("max_lora_rank", 16)
+        llm = LLM(model=model_id, max_model_len=max_model_len, **engine_kwargs)
+        tok = AutoTokenizer.from_pretrained(tokenizer_id or model_id)
+        lora_request = LoRARequest("adapter", 1, lora_path) if lora_path else None
+        return cls(llm, tok, max_tokens=max_model_len - 16, lora_request=lora_request)
+
+    def prompt_ids(self, prompt: str, response_x: str, response_y: str, order: str) -> list[int]:
+        return _prompt_ids(self.tok, self.prefix_ids, prompt, response_x, response_y, order)
+
+    def score(self, pres: pd.DataFrame) -> pd.DataFrame:
+        from vllm import SamplingParams
+
+        ids = [
+            self.prompt_ids(r.prompt, r.response_x, r.response_y, r.order)
+            for r in pres.itertuples(index=False)
+        ]
+        too_long = [i for i, x in enumerate(ids) if len(x) > self.max_tokens]
+        if too_long:
+            raise ValueError(f"{len(too_long)} presentations exceed max_tokens; filter pairs first")
+
+        outputs = self.llm.generate(
+            prompt_token_ids=ids,
+            sampling_params=SamplingParams(max_tokens=1, temperature=0, logprobs=20),
+            lora_request=self.lora_request,
+            use_tqdm=False,
+        )
+        lps, greedy = _parse_generate_logprobs(outputs, self.verdict_ids)
+        method = np.full(len(ids), "topk", dtype=object)
+
+        # Exact fallback (BUILD_GUIDE §8.3): any verdict letter missing from the top-20 AND not
+        # the sampled token. Prefix caching makes this cheap - only the appended token is new.
+        missing = [(i, k) for i in range(len(ids)) for k in range(3) if np.isnan(lps[i, k])]
+        if missing:
+            exact_prompts = [ids[i] + [self.verdict_ids[k]] for i, k in missing]
+            exact_out = self.llm.generate(
+                prompt_token_ids=exact_prompts,
+                sampling_params=SamplingParams(max_tokens=1, temperature=0, prompt_logprobs=1),
+                lora_request=self.lora_request,
+                use_tqdm=False,
+            )
+            for (i, k), out in zip(missing, exact_out, strict=True):
+                lps[i, k] = out.prompt_logprobs[-1][self.verdict_ids[k]].logprob
+                method[i] = "exact"
+
+        out = _attach(pres, lps, greedy)
+        out["scoring_method"] = method
+        return out
