@@ -57,6 +57,17 @@ def _prompt_ids(
     return list(tok(text, add_special_tokens=False)["input_ids"]) + prefix_ids
 
 
+def gather_at_verdict_position(hidden_states: Any, lengths: Any) -> Any:
+    """Gather each row's hidden state at its last real (non-pad) token, where the verdict is
+    predicted (BUILD_GUIDE §10.2). Shared by HFJudge.score() (then projected through the full
+    lm_head, for greedy_slot) and the training forward pass (then projected onto only the
+    verdict token ids, never full-vocab, for the loss)."""
+    import torch
+
+    idx = torch.arange(hidden_states.size(0), device=hidden_states.device)
+    return hidden_states[idx, lengths - 1]
+
+
 class FakeJudge:
     """Deterministic judges for tests/demos: 'first', 'second', 'oracle' (always right), 'random'."""
 
@@ -140,7 +151,7 @@ class HFJudge:
                 h = decoder(
                     input_ids=x.to(device), attention_mask=mask.to(device)
                 ).last_hidden_state
-                last = h[torch.arange(len(batch), device=device), lengths.to(device) - 1]
+                last = gather_at_verdict_position(h, lengths.to(device))
                 logp = torch.log_softmax(head(last).float(), dim=-1).cpu()  # (B, vocab)
             for j, i in enumerate(batch):
                 lps[i] = logp[j, self.verdict_ids].numpy()

@@ -9,7 +9,7 @@ transformers = pytest.importorskip("transformers")
 tokenizers = pytest.importorskip("tokenizers")
 
 from posbias.data import to_presentations, toy_pairs  # noqa: E402
-from posbias.judge import HFJudge  # noqa: E402
+from posbias.judge import HFJudge, gather_at_verdict_position  # noqa: E402
 
 CHAT = (
     "{% for m in messages %}<|im_start|>{{ m['role'] }}\n{{ m['content'] }}<|im_end|>\n"
@@ -65,3 +65,12 @@ def test_prompt_ends_with_prefix():
     judge = HFJudge(model, tok)
     ids = judge.prompt_ids("Q?", "x", "y", "XY")
     assert ids[-len(judge.prefix_ids) :] == judge.prefix_ids
+
+
+def test_gather_at_verdict_position_picks_last_real_token():
+    # 3 rows, right-padded to width 5; lengths are the real (non-pad) token counts.
+    hidden = torch.arange(3 * 5 * 2, dtype=torch.float32).reshape(3, 5, 2)
+    lengths = torch.tensor([5, 2, 4])  # row 0 uses all 5 positions; row 1 only 2; row 2 only 4
+    picked = gather_at_verdict_position(hidden, lengths)
+    for row, length in enumerate(lengths.tolist()):
+        assert torch.equal(picked[row], hidden[row, length - 1])
