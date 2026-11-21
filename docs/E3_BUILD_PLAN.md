@@ -172,7 +172,7 @@ Use `posbias.core` for prompt, verdict, and content/slot handling and
   probabilities, normalization, both orders, and an unchanged pair pool.
 - [ ] Record argmax label metrics and expected label bias
   `mean(p_FIRST - p_SECOND)` in `train_config.json`.
-- [ ] Fit H2 confidence terciles on teacher validation predictions before
+- [x] Fit H2 confidence terciles on teacher validation predictions before
   training and save to `data/teacher_v1/conf_bins.json`. Use T=1 restricted
   probabilities, convert to content space, average the two orders, then take
   the maximum averaged probability. Apply the saved cut points to test.
@@ -181,8 +181,8 @@ Use `posbias.core` for prompt, verdict, and content/slot handling and
   *Status:* `experiments/kc-e3/confidence.py` and `01_conf_bins.py`. Cut
   points on 3,251 val pairs: c1 = 0.6228, c2 = 0.9904 (1,084 / 1,083 / 1,084
   pairs). Test under the val cuts: 2,362 / 2,274 / 2,145 low / mid / high.
-  Matches the literal §11.3 formula exactly. Run the script locally so the
-  JSON records the Git SHA, then upload it to
+  Matches the literal §11.3 formula exactly. Generated locally on 2026-11-21
+  at commit `41d347fd` and uploaded to
   `gs://fme-team-bucket/data/teacher_v1/conf_bins.json`.
 - [ ] Select T* by highest seed-averaged validation agreement; break ties
   toward lower T. Apply §10.7 if Soft loss becomes NaN or diverges, or if
