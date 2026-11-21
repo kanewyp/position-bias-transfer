@@ -35,14 +35,21 @@ contract first. Keep a single owner for changes to the training entry point.
   runs have local val, test, and OOD presentations.
 - [x] E1 Text training artifacts have identical keys and hard targets across
   seeds. Each contains 8,000 pairs with both orders.
-- [ ] Obtain `data/teacher_v1/train.parquet` from the E1 owner or shared bucket.
+- [x] Obtain `data/teacher_v1/train.parquet` from the E1 owner or shared bucket.
   Verify exactly one score row per `(pair_id, order)` in the E1 training pool,
   finite `lp_a/lp_b/lp_c`, and agreement between constrained verdicts and saved
   Text targets. The teacher file may contain more pairs than E3 uses.
-- [ ] Verify the precise pool against the first 8,000 frozen train pairs sorted
+  *Status (2026-11-21):* 24,000 rows / 12,000 pairs, no duplicate keys, all
+  log-probs finite, all `scoring_method = topk`. Covers all 8,000 pool pairs in
+  both orders (16,000 rows). Constrained verdict and lp argmax both equal the
+  saved Text target on 16,000 / 16,000 rows.
+- [x] Verify the precise pool against the first 8,000 frozen train pairs sorted
   by `pair_id`. Use this same pool for Soft and for selecting filtered subsets.
-- [ ] Pull `runs/e1/base__s0/` from the bucket (`make pull-runs`); it is not
-  local. Confirm Base validation agreement is available for the Soft fallback.
+  *Status:* exact match (checked in `load_text_pool` and against the teacher file).
+- [x] Pull `runs/e1/base__s0/` from the bucket (`make pull-runs`). Confirm Base
+  validation agreement is available for the Soft fallback.
+  *Status:* local with val/test/OOD. Base val A (greedy) = 0.554, so the §10.7
+  fallback triggers if every T has seed-averaged val A < 0.504.
 - [ ] **Coverage rule for matched agreement: decide before any E3 test result
   is inspected.** This does not block coding or training.
   - *Problem.* §12.5 requires |coverage_a − coverage_b| ≤ 0.03 in both
@@ -175,7 +182,8 @@ Use `posbias.core` for prompt, verdict, and content/slot handling and
   points on 3,251 val pairs: c1 = 0.6228, c2 = 0.9904 (1,084 / 1,083 / 1,084
   pairs). Test under the val cuts: 2,362 / 2,274 / 2,145 low / mid / high.
   Matches the literal §11.3 formula exactly. Run the script locally so the
-  JSON records the Git SHA, then upload it.
+  JSON records the Git SHA, then upload it to
+  `gs://fme-team-bucket/data/teacher_v1/conf_bins.json`.
 - [ ] Select T* by highest seed-averaged validation agreement; break ties
   toward lower T. Apply §10.7 if Soft loss becomes NaN or diverges, or if
   every T has validation A below Base validation A minus 0.05. If triggered,
@@ -188,7 +196,7 @@ Use `posbias.core` for prompt, verdict, and content/slot handling and
 
 ## B. SwapFilter, controls, and H3
 
-- [ ] Build SwapFilter on the real E1 Text pool using saved one-hot targets
+- [x] Build SwapFilter on the real E1 Text pool using saved one-hot targets
   while teacher train scores are pending. Convert both constrained verdicts
   to content and retain only pairs where both choose the same X or Y.
   Preserve the original one-hot targets and tau=1. Check that training-label
@@ -202,7 +210,7 @@ Use `posbias.core` for prompt, verdict, and content/slot handling and
   rate 0; label A 0.736 (Text pool 0.614); targets identical to E1 Text. The
   pool's label metrics equal E1's `train_config.json` exactly, confirming the
   pool matches what E1 trained on.
-- [ ] Implement the size-matched control. Uniformly sample the same number of
+- [x] Implement the size-matched control. Uniformly sample the same number of
   pairs without replacement from the full pool. Use a fresh selection
   generator built exactly as §9.4 (`sel = sha1(f"select|{seed}") % 2**32`),
   as §9.6 and §9.7 specify, separate from training randomness. Both controls
