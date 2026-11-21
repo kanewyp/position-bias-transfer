@@ -171,6 +171,11 @@ Use `posbias.core` for prompt, verdict, and content/slot handling and
   the maximum averaged probability. Apply the saved cut points to test.
   `data/` is git-ignored, so upload `conf_bins.json` to the bucket. This can
   be done now from local `runs/e1/teacher__s0/eval/val/`.
+  *Status:* `experiments/kc-e3/confidence.py` and `01_conf_bins.py`. Cut
+  points on 3,251 val pairs: c1 = 0.6228, c2 = 0.9904 (1,084 / 1,083 / 1,084
+  pairs). Test under the val cuts: 2,362 / 2,274 / 2,145 low / mid / high.
+  Matches the literal §11.3 formula exactly. Run the script locally so the
+  JSON records the Git SHA, then upload it.
 - [ ] Select T* by highest seed-averaged validation agreement; break ties
   toward lower T. Apply §10.7 if Soft loss becomes NaN or diverges, or if
   every T has validation A below Base validation A minus 0.05. If triggered,
@@ -191,13 +196,22 @@ Use `posbias.core` for prompt, verdict, and content/slot handling and
   4,717 of 8,000 pairs (59%). SwapFilter is deterministic, so all three seeds
   train on the same set; only the training seed differs. State this in the
   report.
+  *Status:* `experiments/kc-e3/subsets.py` (`swap_consistent_pair_ids`) and
+  `training_table.py` (`load_text_pool`, `restrict_to_pairs`), checked by
+  `02_build_hard_tables.py`. Result: 4,717 pairs; label B_pos, F_flip and tie
+  rate 0; label A 0.736 (Text pool 0.614); targets identical to E1 Text. The
+  pool's label metrics equal E1's `train_config.json` exactly, confirming the
+  pool matches what E1 trained on.
 - [ ] Implement the size-matched control. Uniformly sample the same number of
-  pairs without replacement from the full pool. Use a selection RNG built
-  like §9.4 but with its own stream per control, e.g.
-  `sha1(f"rand-swapsize|{seed}")` and `sha1(f"strat-swapsize|{seed}")`, so
-  the two controls are not drawn from the same random sequence and both are
-  separate from training randomness. Log the scheme in `decisions.md`. Check
+  pairs without replacement from the full pool. Use a fresh selection
+  generator built exactly as §9.4 (`sel = sha1(f"select|{seed}") % 2**32`),
+  as §9.6 and §9.7 specify, separate from training randomness. Both controls
+  start from the same `sel` but draw differently (one uniform draw vs per-stratum
+  draws), which does not bias either, so no deviation needs logging. Check
   both orders, exact size, and reproducibility.
+  *Status:* `experiments/kc-e3/subsets.py` (`random_subset_pair_ids`), checked
+  by `02_build_hard_tables.py`. Jaccard overlap with SwapFilter 0.42 for s0–s2;
+  label B_pos 0.202–0.216, close to the full Text pool's 0.211.
 - [ ] Record epochs per run (S × E / table rows: 1.0 for Text, about 1.7 for
   the filtered tables) in `train_config.json`, and note in the report that
   repeated exposure is a confound shared by SwapFilter and both controls.
