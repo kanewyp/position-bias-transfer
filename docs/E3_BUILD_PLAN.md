@@ -8,6 +8,32 @@ for rationale and [BUILD_GUIDE §4.3 and §8–§15](BUILD_GUIDE.md) for impleme
 The abstract takes precedence. Log any conflict or agreed definition change in
 [decisions.md](decisions.md).
 
+## How E3 fits together
+
+A **training table** is the data one run trains on: one row per
+`(pair_id, order)`, so every pair appears twice (XY and YX), with
+`target_probs` over FIRST/SECOND/TIE as the answer the student learns (full
+contract under "Shared code contract"). The trainer, model, settings and
+500-step budget are the same for every recipe, so the table is the only thing
+that differs between conditions:
+
+| Condition | Pairs | Target | Table changes with seed? |
+|---|---|---|---|
+| E1 `text` (reference) | all 8,000 | teacher verdict, one-hot | no |
+| `soft-t1/t2/t4` | all 8,000 | teacher probabilities at T = 1/2/4 | no |
+| `swapfilter` | 4,717 order-consistent | teacher verdict, one-hot | no |
+| `rand-swapsize` | 4,717 random | teacher verdict, one-hot | yes (selection draw) |
+| `strat-swapsize` | 4,717 difficulty-matched | teacher verdict, one-hot | yes (selection draw) |
+
+The seed always sets training randomness (LoRA initialization, dropout and
+batch order). For the two controls it also selects the pairs. That gives
+18 runs (6 conditions × 3 seeds) from 10 distinct tables.
+
+Pipeline: builders in `experiments/kc-e3/` (CPU) → the trainer calls the
+builder and saves `train_table.parquet` in `runs/e3/<condition>__s<seed>/`
+→ LoRA distillation of the 1.5B student (GPU) → val/test/OOD evaluation →
+H2/H3 analysis against E1 Text.
+
 ## Ownership and dependencies
 
 Fill in a name for each workstream. Check off a task when its acceptance check
@@ -197,7 +223,9 @@ Use `posbias.core` for prompt, verdict, and content/slot handling and
 ## B. SwapFilter, controls, and H3
 
 - [x] Build SwapFilter on the real E1 Text pool using saved one-hot targets
-  while teacher train scores are pending. Convert both constrained verdicts
+  (built before the teacher train scores arrived; the scores' constrained
+  verdicts match these targets on all 16,000 rows, so the set is unchanged).
+  Convert both constrained verdicts
   to content and retain only pairs where both choose the same X or Y.
   Preserve the original one-hot targets and tau=1. Check that training-label
   B_pos and F_flip are exactly zero. Expected size from the E1 Text table:
@@ -223,8 +251,9 @@ Use `posbias.core` for prompt, verdict, and content/slot handling and
 - [ ] Record epochs per run (S × E / table rows: 1.0 for Text, about 1.7 for
   the filtered tables) in `train_config.json`, and note in the report that
   repeated exposure is a confound shared by SwapFilter and both controls.
-- [ ] Implement the difficulty-matched control on a synthetic fixture, then
-  run it with the frozen teacher train scores. Form train-set teacher
+- [ ] Implement the difficulty-matched control directly on the frozen teacher
+  train scores, with a small known-answer fixture in
+  `selfcheck.py` for the stratified sampling. Form train-set teacher
   confidence quintiles crossed with terciles of absolute response character
   length difference. Sample from each full stratum to match its SwapFilter
   count. Verify all counts and record Jaccard overlap with SwapFilter.
