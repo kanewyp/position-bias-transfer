@@ -5,7 +5,8 @@ in that index order (the same as lp_a/lp_b/lp_c and as experiments/kw-e1/trainin
 plus tau, treated, and the prompt/responses/human label the trainer and metrics need.
 
 E1 parity (E3_BUILD_PLAN "E1 parity"): every hard-label E3 table is a subset of the exact E1
-Text pool, read from runs/e1/text__s*/train_table.parquet, with targets copied unchanged.
+Text pool, read from runs/e1/text__s*/train_table.parquet, with targets copied unchanged. Soft(T)
+tables (§9.3) keep that same pool and row order and change only target_probs and tau.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from collections.abc import Iterable, Sequence
 import numpy as np
 import pandas as pd
 
+from confidence import LP_COLUMNS, restricted_slot_probs
 from posbias import metrics
 from posbias.core import ORDERS, Slot
 
@@ -32,6 +34,8 @@ REQUIRED_COLUMNS = [
     "treated",
 ]
 E1_TEXT_TABLES = [f"runs/e1/text__s{s}/train_table.parquet" for s in (0, 1, 2)]
+TEACHER_TRAIN = "data/teacher_v1/train.parquet"
+KEYS = ["pair_id", "order"]
 
 
 def validate_table(table: pd.DataFrame) -> None:
@@ -135,6 +139,49 @@ def restrict_to_pairs(table: pd.DataFrame, pair_ids: Iterable[str]) -> pd.DataFr
     if out["pair_id"].nunique() != len(wanted):
         raise ValueError("subset size does not match the requested pair count")
     return out
+
+
+def build_soft_table(pool: pd.DataFrame, teacher: pd.DataFrame, temperature: float) -> pd.DataFrame:
+    """BUILD_GUIDE §9.3: the Soft(T) table for the E1 Text pool.
+
+    target_probs = softmax([lp_a, lp_b, lp_c] / T) per presentation, from the frozen teacher's
+    per-order train log-probs, in FIRST/SECOND/TIE order; tau = T; treated = False. Every other
+    column, and the row order, is the pool's, so Soft trains on exactly the Text pairs.
+
+    `pool` is the one-hot Text pool from load_text_pool; `teacher` is data/teacher_v1/train.parquet
+    (extra teacher pairs are ignored). Raises if a pool row has no teacher score, a teacher key is
+    duplicated, a log-prob is non-finite, or the teacher's constrained verdict differs from the
+    saved Text target (which would mean the wrong teacher file)."""
+    if not (np.isfinite(temperature) and temperature > 0):
+        raise ValueError(f"temperature must be finite and positive, got {temperature}")
+    assert_one_hot(pool)
+    if teacher.duplicated(KEYS).any():
+        raise ValueError("duplicate (pair_id, order) rows in teacher scores")
+    scores = teacher[[*KEYS, *LP_COLUMNS.values(), "constrained_slot"]]
+    merged = pool[KEYS].merge(scores, on=KEYS, how="left", validate="one_to_one", indicator=True)
+    missing = int((merged["_merge"] != "both").sum())
+    if missing:
+        raise ValueError(f"{missing} pool rows have no teacher score")
+    if not (merged["constrained_slot"].to_numpy() == target_slots(pool).to_numpy()).all():
+        raise ValueError("teacher constrained verdicts differ from the Text targets")
+
+    probs = restricted_slot_probs(merged, temperature)[[str(s) for s in SLOT_ORDER]].to_numpy()
+    out = pool.copy()
+    out["target_probs"] = list(probs)
+    out["tau"] = float(temperature)
+    out["treated"] = False
+    validate_table(out)
+    return out
+
+
+def target_stats(table: pd.DataFrame) -> dict[str, float]:
+    """Soft-target diagnostics for train_config.json: mean TIE probability (E3_BUILD_PLAN A: Soft
+    keeps the teacher's tie mass) and mean top probability (how flat the targets are)."""
+    probs = np.stack(table["target_probs"].to_numpy())
+    return {
+        "target_mean_p_tie": float(probs[:, SLOT_ORDER.index(Slot.TIE)].mean()),
+        "target_mean_max_prob": float(probs.max(axis=1).mean()),
+    }
 
 
 def label_metrics(table: pd.DataFrame) -> dict[str, float]:

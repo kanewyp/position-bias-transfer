@@ -14,7 +14,13 @@ import pandas as pd
 
 from confidence import assign_bins, fit_tercile_cuts, teacher_confidence
 from subsets import jaccard, random_subset_pair_ids, swap_consistent_pair_ids
-from training_table import label_metrics, restrict_to_pairs, validate_table
+from training_table import (
+    build_soft_table,
+    label_metrics,
+    restrict_to_pairs,
+    target_slots,
+    validate_table,
+)
 
 ONE_HOT = {"FIRST": [1.0, 0.0, 0.0], "SECOND": [0.0, 1.0, 0.0], "TIE": [0.0, 0.0, 1.0]}
 
@@ -106,10 +112,104 @@ def check_confidence() -> None:
     assert list(bins) == ["low", "mid", "mid", "high"]
 
 
+def _toy_teacher(table: pd.DataFrame, top: float = 0.7, rest: tuple = (0.2, 0.1)) -> pd.DataFrame:
+    """Teacher scores agreeing with the toy table's one-hot targets: probability `top` on the
+    target slot and `rest` on the other two (in FIRST/SECOND/TIE order), as log-probs with an
+    offset that the restricted softmax must cancel."""
+    rows = []
+    for pid, order, target in zip(
+        table["pair_id"], table["order"], table["target_probs"], strict=True
+    ):
+        k = int(np.argmax(target))
+        p = list(rest)
+        p.insert(k, top)
+        lp = np.log(p) - 3.0
+        slot = ("FIRST", "SECOND", "TIE")[k]
+        rows.append(
+            {
+                "pair_id": pid,
+                "order": order,
+                "lp_a": lp[0],
+                "lp_b": lp[1],
+                "lp_c": lp[2],
+                "constrained_slot": slot,
+                "expected_p": p,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def _raises(fn) -> bool:
+    try:
+        fn()
+    except ValueError:
+        return True
+    return False
+
+
+def check_soft() -> None:
+    pool = _toy_table()
+    teacher = _toy_teacher(pool)
+    expected_t1 = np.stack(teacher["expected_p"].to_numpy())
+    sqrt = np.sqrt(expected_t1)
+    # softmax(log p / 2) is proportional to sqrt(p)
+    expected_t2 = sqrt / sqrt.sum(axis=1, keepdims=True)
+
+    tables = {t: build_soft_table(pool, teacher, t) for t in (1.0, 2.0, 4.0)}
+    for t, soft in tables.items():
+        validate_table(soft)
+        # same rows, same order
+        assert soft[["pair_id", "order"]].equals(pool[["pair_id", "order"]])
+        for col in ("prompt_id", "prompt", "response_x", "response_y", "human_label"):
+            assert soft[col].equals(pool[col]), col
+        assert set(soft["tau"]) == {t} and not soft["treated"].any()
+        probs = np.stack(soft["target_probs"].to_numpy())
+        assert np.allclose(probs.sum(axis=1), 1.0)
+        assert (target_slots(soft) == target_slots(pool)).all()  # dividing by T keeps the argmax
+        point, ref = label_metrics(soft), label_metrics(pool)
+        for key in ("label_B_pos", "label_A", "label_F_flip", "label_tie_rate"):
+            assert point[key] == ref[key] or (math.isnan(point[key]) and math.isnan(ref[key])), key
+    assert np.allclose(np.stack(tables[1.0]["target_probs"].to_numpy()), expected_t1)
+    assert np.allclose(np.stack(tables[2.0]["target_probs"].to_numpy()), expected_t2)
+    # higher T flattens every row: the top probability strictly decreases
+    top = {t: np.stack(s["target_probs"].to_numpy()).max(axis=1) for t, s in tables.items()}
+    assert (top[1.0] > top[2.0]).all() and (top[2.0] > top[4.0]).all()
+    # expected label bias at T=1 by hand: p_FIRST - p_SECOND is 0.7 - 0.2 on FIRST-target rows,
+    # 0.2 - 0.7 on SECOND-target rows and 0.2 - 0.1 on TIE-target rows
+    first, second, tie = 5, 4, 3  # toy table counts (see check_swapfilter)
+    by_hand = (first * 0.5 - second * 0.5 + tie * 0.1) / 12
+    assert math.isclose(label_metrics(tables[1.0])["label_expected_B_pos"], by_hand)
+
+    # extra teacher rows are ignored; rows listed in another order give the same table
+    extra_rows = teacher.assign(pair_id=teacher["pair_id"] + "_extra")
+    extra = pd.concat([teacher, extra_rows], ignore_index=True)
+    shuffled = teacher.iloc[::-1].reset_index(drop=True)
+    for other in (extra, shuffled):
+        assert np.array_equal(
+            np.stack(build_soft_table(pool, other, 2.0)["target_probs"].to_numpy()),
+            np.stack(tables[2.0]["target_probs"].to_numpy()),
+        )
+    # every failure mode the builder promises to reject
+    bad_lp = teacher.copy()
+    bad_lp.loc[0, "lp_a"] = float("nan")
+    wrong_verdict = teacher.copy()
+    wrong_verdict.loc[0, "constrained_slot"] = (
+        "TIE" if teacher.loc[0, "constrained_slot"] != "TIE" else "FIRST"
+    )
+    assert _raises(lambda: build_soft_table(pool, teacher.iloc[1:], 1.0))  # missing row
+    assert _raises(lambda: build_soft_table(pool, pd.concat([teacher, teacher.iloc[:1]]), 1.0))
+    assert _raises(lambda: build_soft_table(pool, bad_lp, 1.0))
+    assert _raises(lambda: build_soft_table(pool, wrong_verdict, 1.0))
+    assert _raises(lambda: build_soft_table(pool, teacher, 0.0))
+    # the input pool must be the one-hot Text pool
+    assert _raises(lambda: build_soft_table(tables[1.0], teacher, 1.0))
+
+
 def run_all() -> None:
     check_swapfilter()
     check_random_subset()
     check_confidence()
+    check_soft()
     print("selfcheck: all fixtures passed")
 
 
