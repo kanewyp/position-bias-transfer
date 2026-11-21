@@ -256,12 +256,23 @@ Use `posbias.core` for prompt, verdict, and content/slot handling and
 - [ ] Record epochs per run (S × E / table rows: 1.0 for Text, about 1.7 for
   the filtered tables) in `train_config.json`, and note in the report that
   repeated exposure is a confound shared by SwapFilter and both controls.
-- [ ] Implement the difficulty-matched control directly on the frozen teacher
+- [x] Implement the difficulty-matched control directly on the frozen teacher
   train scores, with a small known-answer fixture in
   `selfcheck.py` for the stratified sampling. Form train-set teacher
   confidence quintiles crossed with terciles of absolute response character
   length difference. Sample from each full stratum to match its SwapFilter
   count. Verify all counts and record Jaccard overlap with SwapFilter.
+  *Status:* `experiments/kc-e3/subsets.py` (`difficulty_strata`,
+  `stratified_subset_pair_ids`), fixture `check_stratified` in `selfcheck.py`,
+  checked by `04_build_strat_tables.py`. Cut points fit on the 8,000-pair pool:
+  confidence quintiles 0.514 / 0.715 / 0.968 / 0.999, length-difference
+  terciles 233 / 681 characters. All 15 stratum counts equal SwapFilter's for
+  s0–s2. **Jaccard with SwapFilter 0.878 / 0.879 / 0.877** (4,411 / 4,414 /
+  4,409 of 4,717 pairs shared; rand-swapsize ≈ 0.42); label B_pos ≈ 0.023.
+  Teacher confidence nearly determines swap consistency (SwapFilter keeps 0.7% of
+  the lowest confidence quintile and 99.6% of the highest; 1,230 pairs sit in
+  strata it keeps whole), so this control can barely separate consistency from
+  difficulty. Raise with the team; log any resulting decision in `decisions.md`.
 - [ ] Report SwapFilter versus Text and versus each control, including
   F_flip, B_pos, and A. For each H3 comparison report the matched-agreement
   verdict and its inputs. The lower 90% paired CI bound for A difference
