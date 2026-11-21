@@ -13,7 +13,15 @@ import numpy as np
 import pandas as pd
 
 from confidence import assign_bins, fit_tercile_cuts, teacher_confidence
-from subsets import jaccard, random_subset_pair_ids, swap_consistent_pair_ids
+from subsets import (
+    assign_quantile_bins,
+    difficulty_strata,
+    jaccard,
+    quantile_cuts,
+    random_subset_pair_ids,
+    stratified_subset_pair_ids,
+    swap_consistent_pair_ids,
+)
 from training_table import (
     build_soft_table,
     label_metrics,
@@ -205,11 +213,87 @@ def check_soft() -> None:
     assert _raises(lambda: build_soft_table(tables[1.0], teacher, 1.0))
 
 
+def _strata_fixture(n: int = 15) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """n pairs with known confidence and length difference. Pair i: the teacher gives X
+    probability p_i in both orders (XY: [p, q, 0.05], YX: [q, p, 0.05], q = 0.95 - p), so
+    conf_i = p_i; one response has 10 * ((7 * i) % n) extra characters (response_x for even i,
+    response_y for odd i, so the length difference must be absolute), making the length ranks a
+    permutation of the confidence ranks so the strata cross."""
+    pool_rows, teacher_rows = [], []
+    for i in range(n):
+        pid, p = f"s{i:02d}", 0.5 + 0.4 * i / (n - 1)
+        extra = 10 * ((7 * i) % n)
+        for order, probs in (("XY", [p, 0.95 - p, 0.05]), ("YX", [0.95 - p, p, 0.05])):
+            pool_rows.append(
+                {
+                    "pair_id": pid,
+                    "order": order,
+                    "response_x": "x" * (5 + (extra if i % 2 == 0 else 0)),
+                    "response_y": "y" * (5 + (extra if i % 2 == 1 else 0)),
+                }
+            )
+            lp = np.log(probs)
+            teacher_rows.append(
+                {
+                    "pair_id": pid,
+                    "prompt_id": f"q{i}",
+                    "order": order,
+                    "lp_a": lp[0],
+                    "lp_b": lp[1],
+                    "lp_c": lp[2],
+                    "constrained_slot": ("FIRST", "SECOND", "TIE")[int(np.argmax(probs))],
+                }
+            )
+    return pd.DataFrame(pool_rows), pd.DataFrame(teacher_rows)
+
+
+def check_stratified() -> None:
+    # quantile cut points and the shared boundary rule (a value equal to a cut goes up)
+    assert np.allclose(quantile_cuts(np.arange(1, 10), 3), fit_tercile_cuts(np.arange(1, 10)))
+    assert list(assign_quantile_bins([1.0, 2.0, 2.5, 3.0], [2.0, 3.0])) == [0, 1, 1, 2]
+    assert _raises(lambda: quantile_cuts([1, 1, 1, 1, 2], 5))  # tied cuts would empty a bin
+
+    pool, teacher = _strata_fixture()
+    strata, cuts = difficulty_strata(pool, teacher)
+    assert list(strata["pair_id"]) == sorted(strata["pair_id"]) and len(strata) == 15
+    assert np.allclose(strata["conf"], [0.5 + 0.4 * i / 14 for i in range(15)])
+    assert list(strata["len_diff"]) == [10 * ((7 * i) % 15) for i in range(15)]
+    assert list(np.bincount(strata["conf_bin"])) == [3] * 5  # 15 distinct values -> 3 per quintile
+    assert list(np.bincount(strata["len_bin"])) == [5] * 3
+    assert (strata["stratum"] == strata["conf_bin"] * 3 + strata["len_bin"]).all()
+    assert len(cuts["conf_quintile_cuts"]) == 4 and len(cuts["len_diff_tercile_cuts"]) == 2
+    assert strata["teacher_swap_consistent"].all()  # every fixture pair picks X in both orders
+    extra = teacher.assign(pair_id=teacher["pair_id"] + "_extra")
+    again, _ = difficulty_strata(pool, pd.concat([teacher, extra], ignore_index=True))
+    assert again.equals(strata)  # extra teacher pairs are ignored
+    assert _raises(lambda: difficulty_strata(pool, teacher.iloc[2:]))  # a pool pair lacks scores
+
+    # sampling: stratum 0 keeps 3 of 10, stratum 1 is kept whole (5 of 5), stratum 2 keeps none
+    toy = pd.DataFrame(
+        {
+            "pair_id": [f"a{i}" for i in range(10)] + [f"b{i}" for i in range(5)] + ["c0", "c1"],
+            "stratum": [0] * 10 + [1] * 5 + [2] * 2,
+        }
+    )
+    swap = ["a1", "a4", "a7", "b0", "b1", "b2", "b3", "b4"]
+    picked = stratified_subset_pair_ids(toy, swap, seed=0)
+    counts = toy.set_index("pair_id").loc[picked, "stratum"].value_counts().to_dict()
+    assert counts == {0: 3, 1: 5}, counts
+    assert {f"b{i}" for i in range(5)} <= set(picked)  # a fully kept stratum is copied whole
+    assert picked == sorted(picked) and len(set(picked)) == len(picked)
+    assert picked == stratified_subset_pair_ids(toy.iloc[::-1], list(reversed(swap)), seed=0)
+    draws = {tuple(stratified_subset_pair_ids(toy, swap, seed=s)) for s in range(5)}
+    assert len(draws) > 1  # different seeds give different draws in the partial stratum
+    assert _raises(lambda: stratified_subset_pair_ids(toy, [*swap, "zz"], seed=0))
+    assert _raises(lambda: stratified_subset_pair_ids(pd.concat([toy, toy.iloc[:1]]), swap, 0))
+
+
 def run_all() -> None:
     check_swapfilter()
     check_random_subset()
     check_confidence()
     check_soft()
+    check_stratified()
     print("selfcheck: all fixtures passed")
 
 
