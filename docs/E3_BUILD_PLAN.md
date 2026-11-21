@@ -39,12 +39,12 @@ H2/H3 analysis against E1 Text.
 Fill in a name for each workstream. Check off a task when its acceptance check
 passes and add a PR or run-folder reference where applicable.
 
-| Workstream | Owner | Can start with | Handoff |
+| Workstream | Can start with | Handoff | Status (2026-11-21) |
 |---|---|---|---|
-| A. Soft labels and H2 | TBD | Synthetic scores and teacher val/test outputs | Soft tables and H2 analysis |
-| B. SwapFilter, controls, and H3 | TBD | E1 Text training tables and frozen pairs | Three hard-label tables and H3 analysis |
-| C. Training and evaluation integration | TBD | Existing E1 code and a synthetic table | Shared entry points and smoke-run artifacts |
-| D. Run audit and report integration | TBD | Downloaded E1 artifacts | Complete run matrix and reproducible tables |
+| A. Soft labels and H2 | Synthetic scores and teacher val/test outputs | Soft tables and H2 analysis | **Done:** H2 confidence bins fit on val (`conf_bins.json` in the bucket); Soft(T) tables for T = 1, 2, 4 (`03_build_soft_tables.py`).<br>**To do:** record label diagnostics in `train_config.json`; train and evaluate the Soft runs; select T* on val (§10.7 fallback); H2 low/high-confidence analysis with B_cond, tie rate and coverage. |
+| B. SwapFilter, controls, and H3 | E1 Text training tables and frozen pairs | Three hard-label tables and H3 analysis | **Done:** SwapFilter (4,717 pairs), rand-swapsize and strat-swapsize for s0–s2 (`02_build_hard_tables.py`, `04_build_strat_tables.py`).<br>**To do:** team decision on the strat-swapsize overlap (Jaccard ≈ 0.88); record epochs and subset diagnostics in `train_config.json`; H3 comparisons against Text and both controls with matched-agreement verdicts. |
+| C. Training and evaluation integration | Existing E1 code and a synthetic table | Shared entry points and smoke-run artifacts | **Done:** inputs verified (teacher train scores, Text pool, Base outputs).<br>**To do:** agree trainer location with the E2 owner; copy or promote the trainer with the import and resume fixes; connect the builders; CPU and GPU parity checks; vLLM evaluator for val/test/OOD; smoke-test one soft and one hard recipe; E5 evaluation-only CLI. |
+| D. Run audit and report integration | Downloaded E1 artifacts | Complete run matrix and reproducible tables | **Done:** nothing yet (E1 artifacts are local).<br>**To do:** coverage-rule decision before any E3 test metrics; 18 runs and run-folder audit; paired bootstrap in `src/posbias/metrics.py`; `reports/collect_e3.py`; frontier analysis and report tables. |
 
 Two people can own A and B separately and divide C and D. Agree on the table
 contract first. Keep a single owner for changes to the training entry point.
