@@ -193,9 +193,14 @@ Use `posbias.core` for prompt, verdict, and content/slot handling and
 
 ## A. Soft labels and H2
 
-- [ ] Build all three Soft tables from per-presentation
+- [x] Build all three Soft tables from per-presentation
   `softmax([lp_a, lp_b, lp_c] / T)` with `tau = T`. On CPU, check known
   probabilities, normalization, both orders, and an unchanged pair pool.
+  *Status:* `experiments/kc-e3/training_table.py` (`build_soft_table`), fixture
+  `check_soft` in `selfcheck.py`, checked by `03_build_soft_tables.py`. Same
+  8,000 pairs and row order as Text; argmax label metrics equal Text's at every
+  T. Expected label bias 0.192 / 0.170 / 0.120 and mean TIE probability
+  0.078 / 0.101 / 0.152 for T = 1 / 2 / 4 (Text: 0.211 and 0.064).
 - [ ] Record argmax label metrics and expected label bias
   `mean(p_FIRST - p_SECOND)` in `train_config.json`.
 - [x] Fit H2 confidence terciles on teacher validation predictions before
