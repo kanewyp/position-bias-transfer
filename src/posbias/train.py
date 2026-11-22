@@ -36,14 +36,13 @@ N_PAIRS = 8_000  # D4
 S_STEPS = 500  # D4
 E_BATCH = 32  # D4
 LR = 1e-4  # D11
-MICRO_BATCH = 4  # keep equal to E1's: with GRAD_SCALING "e1" the gradient scales with it
+MICRO_BATCH = 2  # E1 Gold's value (runs/e1/gold__s*/train_config.json)
 # How micro-batch gradients are weighted within an optimizer step:
-#   "e1"   - len(mb) / accumulation_steps, as in experiments/kw-e1/03_train.py. The summed
-#            gradient is micro_batch x the batch-mean gradient, so grad clipping (1.0) and the
-#            result depend on micro_batch. Kept for now so E2 matches E1 Gold (E2's q = 0).
-#   "mean" - len(mb) / examples in the step: the true batch mean (pre-OOM-retry E1 version).
-# Pending confirmation of which one produced the E1 runs.
-GRAD_SCALING = "e1"
+#   "mean" - len(mb) / examples in the step: the true batch mean. Used by the original E1 runs
+#            (03_train.py at d8d9050) and the retrained E1 Gold (docs/decisions.md, 2026-11-21).
+#   "e1"   - len(mb) / accumulation_steps (03_train.py at 59135da, which never ran): the summed
+#            gradient is micro_batch x the batch mean. Do not use.
+GRAD_SCALING = "mean"
 WARMUP_FRAC = 0.03
 MIN_LR_FRAC = 0.10
 CHECKPOINT_EVERY_SECONDS = 30 * 60

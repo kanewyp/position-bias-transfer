@@ -1,14 +1,18 @@
 # E2 preflight: what to fix and check before the 24-run sweep
 
-For: the E2 implementer. Written 2026-11-22 against PR #7 (`nw/e2-corruption`, commit `56f0e57`).
-Line numbers refer to that commit.
+For: whoever runs E2. Written 2026-11-22.
+
+**Run E2 from branch `kw/e1-gold-rerun`.** It contains PR #7's E2 code (`56f0e57`), the retrained
+E1 Gold setup, and the fixes in §3, which are already applied. Section §3 documents them; line
+numbers there refer to `56f0e57`.
 
 **Summary.**
 - *The 6 old-trainer bugs:* all of them live in the old `experiments/kw-e1/03_train.py`. None of
   them can occur in E2 as long as E2 trains with `posbias.train`, with `GRAD_SCALING = "mean"` and
   `MICRO_BATCH = 2`.
-- *What else is needed:* §2 lists the remaining risks of a ~49-hour sweep, §3 the required code
-  changes, and §4 the checks to run on the VM before starting.
+- *Settings:* on this branch, both are already the defaults.
+- *What else is needed:* §2 lists the remaining risks of a ~49-hour sweep, §3 the code changes
+  (done), and §4 the checks to run on the VM before starting. §4 is still required.
 
 ## 0. Answer: which gradient scaling did E1 use?
 
@@ -32,7 +36,7 @@ Line numbers refer to that commit.
 | # | Bug (in `03_train.py`) | Status in E2 | Condition |
 |---|---|---|---|
 | 1 | File does not compile | Cannot happen | E2 never calls `03_train.py` |
-| 2 | Gradient scaled by micro_batch | **Still possible now**: PR default is `"e1"` with `MICRO_BATCH = 4` | Set `"mean"` and 2 (§3.1) |
+| 2 | Gradient scaled by micro_batch | Fixed on this branch (PR #7 alone still defaults to `"e1"` with `MICRO_BATCH = 4`) | `"mean"` and 2 (§3.1) |
 | 3 | Resume does not restore LoRA weights | Fixed in `posbias.train` | Run the torch tests on the VM (§4 b) |
 | 4 | Checkpoint saved mid-accumulation | Fixed | Same |
 | 5 | GPU RNG state not saved | Fixed | Same |
@@ -52,7 +56,9 @@ Bugs 3 and 4 matter most, because the sweep **will** be interrupted (§2, first 
 | Smoke-test folders under `runs/` | `make push-runs` uploads them to the team bucket | Delete `runs/e2_smoke` and `runs/e2_check` before the sweep (§4 e) |
 | Stale Gold on the VM | `make pull-runs` never deletes old files, so `collect_e2.py` could read a mix of old and new Gold | Delete the local `runs/e1/gold__s*` and sync only Gold (§4 a) |
 
-## 3. Required code changes (before any real run)
+## 3. Code changes (already applied on `kw/e1-gold-rerun`)
+
+On top of PR #7. If E2 is run from `nw/e2-corruption` instead, these must be made there first.
 
 ### 3.1 `src/posbias/train.py:39-46`
 
@@ -123,7 +129,8 @@ Nothing to add about gradient scaling: it is logged on `kw/e1-gold-rerun` (2026-
 
 ```bash
 cd ~/position-bias-transfer
-git pull && git status                                   # must be clean
+git fetch origin && git checkout kw/e1-gold-rerun && git pull
+git status                                               # must be clean
 grep -n -E '^(GRAD_SCALING|MICRO_BATCH) =' src/posbias/train.py   # "mean" and 2
 ```
 

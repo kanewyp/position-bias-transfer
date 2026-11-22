@@ -6,13 +6,16 @@
 #
 # Usage:
 #   bash experiments/nw-e2-corruption/run_all.sh
-#   MICRO_BATCH=2 bash experiments/nw-e2-corruption/run_all.sh
 #
-# MICRO_BATCH must match the value E1 Gold was trained with: with posbias.train's current
-# GRAD_SCALING = "e1", the gradient scale depends on it (see src/posbias/train.py).
+# MICRO_BATCH and GRAD_SCALING must match E1 Gold (2, "mean"; see src/posbias/train.py and
+# experiments/nw-e2-corruption/PREFLIGHT.md). Do the PREFLIGHT.md checks before the first run.
 set -uo pipefail  # NOT -e: keep going even if one step fails; failures are logged, not fatal
 
-MICRO_BATCH="${MICRO_BATCH:-4}"
+MICRO_BATCH="${MICRO_BATCH:-2}"   # must equal E1 Gold's micro_batch (2)
+
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+  echo "Uncommitted changes: commit and pull before the sweep"; exit 1
+fi
 LOG_DIR="runs/e2/_pipeline_logs"
 HERE="experiments/nw-e2-corruption"
 mkdir -p "$LOG_DIR"
@@ -54,6 +57,13 @@ done
 
 run_step "eval-e2" uv run python "${HERE}/eval_e2.py"
 sync_progress
+
+n_train=$(ls runs/e2/*__s*/train_config.json 2>/dev/null | wc -l)
+n_eval=$(ls runs/e2/*__s*/eval/test/metrics.json runs/e2/*__s*/eval/ood/metrics.json 2>/dev/null | wc -l)
+if [ "$n_train" -ne 24 ] || [ "$n_eval" -ne 48 ]; then
+  echo "INCOMPLETE: $n_train/24 trained, $n_eval/48 evaluated; failed: ${FAILED[*]:-none}. Re-run this script."
+  exit 1
+fi
 
 run_step "collect-e2-test" uv run python "${HERE}/collect_e2.py" --split test
 run_step "collect-e2-ood" uv run python "${HERE}/collect_e2.py" --split ood

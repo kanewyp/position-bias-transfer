@@ -12,6 +12,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import subprocess
 from pathlib import Path
 
 import pandas as pd
@@ -44,6 +45,13 @@ def main() -> None:
     ap.add_argument("--lr", type=float, default=trainer.LR)
     ap.add_argument("--runs-root", default="runs/e2")
     args = ap.parse_args()
+
+    dirty = subprocess.run(
+        ["git", "status", "--porcelain", "--untracked-files=no"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    if dirty and args.runs_root == "runs/e2":  # smoke tests (other --runs-root) may run dirty
+        raise SystemExit(f"Uncommitted changes; commit before training:\n{dirty}")
 
     condition = condition_name(args.mode, args.q)
     run_dir = Path(args.runs_root) / f"{condition}__s{args.seed}"

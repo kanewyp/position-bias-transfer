@@ -76,7 +76,7 @@ def contributions(t: pd.DataFrame) -> dict[str, tuple[np.ndarray, np.ndarray]]:
     }
 
 
-def load(split: str) -> tuple[dict, dict]:
+def load(split: str, allow_missing: bool = False) -> tuple[dict, dict]:
     """(condition, seed) -> pair table, and (condition, seed) -> train_config (or {})."""
     tables, configs, missing = {}, {}, []
     for condition in CONDITIONS:
@@ -89,17 +89,16 @@ def load(split: str) -> tuple[dict, dict]:
             tables[condition, seed] = metrics.pair_table(pd.read_parquet(path), "greedy_slot")
             cfg_path = folder / "train_config.json"
             configs[condition, seed] = json.loads(cfg_path.read_text()) if cfg_path.exists() else {}
+    if missing and not allow_missing:
+        raise SystemExit(f"{len(missing)} runs missing: {missing} (pass --allow-missing for a partial table)")
     if missing:
         warnings.warn(f"{len(missing)} runs missing, skipped: {missing}", stacklevel=2)
     if not tables:
         raise SystemExit(f"no E2 or E1-gold runs found for split {split!r}")
-    micro = {cfg.get("micro_batch") for cfg in configs.values() if cfg}
-    if len(micro) > 1:
-        warnings.warn(
-            f"runs were trained with different micro_batch values {sorted(micro, key=str)}; "
-            "with GRAD_SCALING='e1' that changes the gradient scale (src/posbias/train.py)",
-            stacklevel=2,
-        )
+    for key in ("grad_scaling", "micro_batch", "lr", "steps", "effective_batch"):
+        values = {cfg.get(key) for cfg in configs.values()}
+        if len(values) > 1:
+            raise SystemExit(f"runs differ in {key}: {sorted(values, key=str)}; E2 must match E1 Gold")
     return tables, configs
 
 
@@ -244,9 +243,10 @@ def main() -> None:
     ap.add_argument("--split", default="test", choices=["test", "ood"])
     ap.add_argument("--n-boot", type=int, default=2000)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--allow-missing", action="store_true", help="build a partial table from the runs present")
     args = ap.parse_args()
 
-    tables, configs = load(args.split)
+    tables, configs = load(args.split, args.allow_missing)
     point, reps = paired_bootstrap(tables, args.n_boot, args.seed)
     rows, rep_means = summarize(tables, configs, point, reps)
     eff = effects(rows, rep_means, point)
