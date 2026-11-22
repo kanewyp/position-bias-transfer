@@ -48,6 +48,7 @@ abstract leaves open. Full rules: BUILD_GUIDE.md §3.
 | D12 | Arena scope | single-turn, decisive human votes only | 1 person | Nov 15 |
 
 ## Log (newest first; one line each: date - decision - why)
+- 2026-11-22 - Gold retrain passed the reproducibility check (new vs original s1/s2 within 0.007 B_pos and 0.001 A; 98% identical verdicts) - E1 now uses the retrained Gold; T is reported as "transmitted" because the rule's amplified/attenuated label flips with Gold seed noise (reports/e1.md §3).
 - 2026-11-21 - The original E1 runs were trained with experiments/kw-e1/03_train.py at d8d9050 (true batch-mean gradients, micro_batch 2); the file at 59135da rescales gradients by micro_batch and does not compile - posbias.train with GRAD_SCALING="mean", micro_batch=2 is the trainer for E1 reruns, E2 and E3; never rerun 03_train.py.
 - 2026-11-21 - Original E1 gold__s0 invalid: resumed at step 266 from a micro_batch-4 checkpoint without restoring LoRA weights (old resume bug) - all three Gold seeds retrained with posbias.train (experiments/kw-e1/06_retrain_gold.py) into the canonical runs/e1/gold__s*; originals archived at runs/e1/_superseded/gold__s* (s1/s2 are the reproducibility check).
 - 2026-11-21 - Original E1 text__s{0,1,2} valid (no resume, 500 logged steps each) - kept as E1 Text and reused as the E3 Text baseline.
