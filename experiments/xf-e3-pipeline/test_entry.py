@@ -286,11 +286,95 @@ def test_formal_runner_stops_immediately_when_first_command_fails(inputs, monkey
     monkeypatch.setattr(sweep.subprocess, "check_output", git_output)
     calls = []
 
-    def fail(command, **kwargs):
+    def fail(command, env):
         calls.append(command)
         raise subprocess.CalledProcessError(2, command)
 
-    monkeypatch.setattr(sweep.subprocess, "run", fail)
+    monkeypatch.setattr(sweep, "run_command", fail)
     with pytest.raises(SystemExit):
         sweep.main(["prepare", "--conditions", "soft-t1", "swapfilter", "--seeds", "0"])
     assert len(calls) == 1
+    status = next(Path("runs/e3_pipeline_logs").glob("*.status.json"))
+    assert json.loads(status.read_text())["state"] == "failed"
+    log = status.with_suffix("").with_suffix(".log")
+    assert "E3 pipeline stopped" in log.read_text()
+
+
+def test_child_stdout_stderr_and_failure_are_saved_in_log(inputs):
+    import subprocess
+
+    path = Path("child.log")
+    with sweep.pipeline_log(path):
+        with pytest.raises(subprocess.CalledProcessError):
+            sweep.run_command(
+                [
+                    sys.executable,
+                    "-u",
+                    "-c",
+                    "import sys; print('child output'); print('child error', file=sys.stderr); sys.exit(3)",
+                ],
+                None,
+            )
+    assert "child output" in path.read_text() and "child error" in path.read_text()
+
+
+def test_shutdown_plan_never_runs_shutdown(inputs, monkeypatch, capsys):
+    monkeypatch.setattr(
+        sweep, "check_shutdown_support", lambda: pytest.fail("must not inspect or stop VM")
+    )
+    monkeypatch.setattr(sweep, "run_command", lambda *a, **kw: pytest.fail("must not execute"))
+    sweep.main(
+        ["run", "--conditions", "swapfilter", "--seeds", "0", "--plan-only", "--stop-vm-on-success"]
+    )
+    assert "shutdown -h +1" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        sweep.main(
+            ["prepare", "--conditions", "swapfilter", "--seeds", "0", "--stop-vm-on-success"]
+        )
+
+
+@pytest.mark.parametrize("fail_upload", [False, True])
+def test_shutdown_happens_only_after_all_commands_and_upload_succeed(
+    inputs, monkeypatch, fail_upload
+):
+    import subprocess
+
+    import torch
+
+    from posbias import train as trainer
+
+    path = prepare("swapfilter")
+    table, info = entry.load_export(path, "swapfilter", 0)
+    info["pool_n_pairs"] = 8000
+    monkeypatch.setattr(sweep, "load_export", lambda *a: (table, info))
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(trainer, "GRAD_SCALING", "mean")
+    monkeypatch.setattr(trainer, "MICRO_BATCH", 2)
+    monkeypatch.setattr(sweep, "check_shutdown_support", lambda: None)
+    expected = json.loads((sweep.ENTRY / "VALIDATION.json").read_text())["dependencies_tested"][
+        "origin/kw/e1-gold-rerun"
+    ]
+
+    def git(command, **kwargs):
+        if "--show-toplevel" in command:
+            return str(inputs)
+        return expected if "rev-parse" in command else ""
+
+    monkeypatch.setattr(sweep.subprocess, "check_output", git)
+    calls = []
+
+    def run(command, env):
+        calls.append(command)
+        if fail_upload and command[0] == "gcloud":
+            raise subprocess.CalledProcessError(1, command)
+
+    monkeypatch.setattr(sweep, "run_command", run)
+    args = ["run", "--conditions", "swapfilter", "--seeds", "0", "--upload", "--stop-vm-on-success"]
+    if fail_upload:
+        with pytest.raises(SystemExit):
+            sweep.main(args)
+        assert not any(command[0] == "sudo" for command in calls)
+    else:
+        sweep.main(args)
+        assert calls[-2][0] == "gcloud"
+        assert calls[-1] == ["sudo", "-n", "/sbin/shutdown", "-h", "+1"]

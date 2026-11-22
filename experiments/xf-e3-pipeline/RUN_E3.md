@@ -109,6 +109,54 @@ weights and adapters do not belong in Git. The later E3 collector and H2/H3
 analysis are not included here. Track Flex VM duration and sync completed runs
 before its stop deadline; tmux does not survive a VM stop as a running job.
 
+### Persistent logs and optional automatic stop
+
+Every non-plan invocation writes a combined, flushed stdout/stderr log to
+`runs/e3_pipeline_logs/<UTC timestamp>-<phase>-<pid>.log`, plus a corresponding
+`.status.json` recording the assigned matrix, last command, completion or error.
+Training/evaluation child tracebacks are captured too. Each restart uses a new
+log; existing logs are preserved. `--log-file PATH` overrides the default and
+appends to that file. Logs/status files remain on the VM persistent disk across
+SSH disconnections and VM stops. They are not automatically uploaded by the
+per-run `--upload` option.
+
+For all nine filter/control runs, uploading each completed run and stopping the
+VM only after the whole assignment succeeds:
+
+```bash
+uv run --no-sync python -u "$HOME/e3-formal-entry/run_formal.py" run \
+  --conditions swapfilter rand-swapsize strat-swapsize --seeds 0 1 2 \
+  --upload --stop-vm-on-success
+```
+
+Automatic stop is OFF unless requested. Before starting expensive work the
+runner verifies it is in a GCE Linux guest and checks passwordless permission
+for `/sbin/shutdown`. After all training/evaluation/upload commands succeed,
+it schedules `sudo -n /sbin/shutdown -h +1` (one minute later), saves status and
+closes the log. Google documents guest-OS shutdown as a supported way to stop
+a Compute Engine instance:
+<https://docs.cloud.google.com/compute/docs/instances/stop-start-instance>.
+Cancel a scheduled shutdown during that minute with `sudo shutdown -c`.
+Any task/upload failure or Ctrl+C stops the pipeline without scheduling this
+shutdown; the normal Flex deadline and team idle-shutdown remain independent.
+Do not use this option if other jobs on the same VM must keep running. Stopping
+the VM does not delete its persistent disk or the separately configured NAT.
+
+Detach tmux with Ctrl+B then D; detach is not Ctrl+C. Reconnect later:
+
+```bash
+tmux attach -t e3-formal
+ls -lt runs/e3_pipeline_logs/
+tail -n 80 runs/e3_pipeline_logs/ACTUAL_LOG_FILENAME.log
+cat runs/e3_pipeline_logs/ACTUAL_LOG_FILENAME.status.json
+```
+
+Use the actual filename shown by `ls`. Even while training runs in another
+tmux window, these files show its output and last active command. A VM stop
+during work can leave status at `running`; it records the last observed state,
+not a live external monitor. Per-run `train_log.jsonl` also records each optimizer
+step. Reconnect/restart the VM before reading files from a stopped guest.
+
 ---
 
 These entry files reuse the existing kc builders and corrected `posbias.train`.

@@ -3,10 +3,10 @@
     "origin/kc/e3-distillation-recipes": "5f1267735631a9b53901231edd7545fd1ea06d23",
     "origin/kw/e1-gold-rerun": "9521c6976f7cddb7a4cb0627f87f56382baeb3d0"
   },
-  "test_result": "126 passed, 1 skipped (vllm not installed on local Mac), 13.04s",
-  "checks": "ruff, shell syntax, scoped formal plan, fail-fast execution tests passed",
+  "test_result": "130 passed, 1 skipped (vllm not installed on local Mac), 13.05s",
+  "checks": "ruff; shell syntax; formal plan and fail-fast tests; persistent child stdout/stderr capture; failure status; shutdown only after success including upload; plan-only never executes shutdown",
   "validated": "synthetic six-condition exports; tiny Soft-T2/SwapFilter train, checkpoint resume equality, adapter reload via HF, val/test/OOD artifacts; vLLM call arguments tested with a stub",
-  "not_validated": "500-step formal runs, final H2/H3 results, actual GPU restart from checkpoint, and shared-bucket upload; this release adds the formal runner, verified offline, but has not launched it on L4",
+  "not_validated": "500-step formal runs, final H2/H3 results, actual GPU restart from checkpoint, shared-bucket upload, and actual guest shutdown. Shutdown was mocked in tests; no VM was stopped by this change.",
   "vm_validation_reported_by_user": {
     "date": "2026-11-22",
     "gpu": "NVIDIA L4",
