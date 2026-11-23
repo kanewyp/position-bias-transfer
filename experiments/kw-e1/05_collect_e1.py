@@ -1,29 +1,78 @@
-"""E1 analysis (BUILD_GUIDE §12.2, §12.4): paired cluster bootstrap for the transmission
-statistic T = (B_pos(Text) - B_pos(Gold)) - B_pos(Teacher) on test, plus Text-Base and Text-Gold.
-Reads runs/e1/{base,teacher}__s0 and gold/text__s0..s2 eval/test/presentations.parquet.
-"""
+"""Collect E1 test metrics, paired contrasts, and transmission intervals."""
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
+from statistics import NormalDist
 
 import numpy as np
 import pandas as pd
 
 from posbias import metrics
+from posbias.core import Slot
 
 SPLIT = "test"
 N_BOOT = 2000
 CI = 0.95
 SEEDS = (0, 1, 2)
 
+METRIC_LABELS = {
+    "B_pos": "B_pos",
+    "B_cond": "B_cond",
+    "F_flip": "F_flip",
+    "A": "Human agreement A",
+    "tie_rate": "Tie rate",
+    "invalid_rate": "Invalid rate",
+    "decisive_pair_coverage": "Decisive-pair coverage",
+}
+CONTRASTS = (
+    ("text", "base"), ("text", "gold"), ("gold", "base"),
+    ("text", "teacher"), ("gold", "teacher"),
+)
+CONTRAST_METRICS = ("B_pos", "A", "F_flip", "decisive_pair_coverage")
 
-def _load_pair_table(condition: str, seed: int | None = None) -> pd.DataFrame:
-    suffix = f"__s{seed}" if seed is not None else "__s0"
-    path = Path(f"runs/e1/{condition}{suffix}/eval/{SPLIT}/presentations.parquet")
-    pres = pd.read_parquet(path)
-    return metrics.pair_table(pres, "greedy_slot")
+
+def _load_pair_table(runs_dir: Path, condition: str, seed: int = 0) -> pd.DataFrame:
+    path = runs_dir / f"{condition}__s{seed}" / "eval" / SPLIT / "presentations.parquet"
+    return metrics.pair_table(pd.read_parquet(path), "greedy_slot")
+
+
+def _score(table: pd.DataFrame) -> dict[str, float]:
+    scores = metrics.metrics_from_pairs(table)
+    # Keep the same valid pairs as B_pos, then condition on decisive presentations.
+    valid_scores = scores
+    if scores["invalid_rate"]:
+        valid_scores = metrics.metrics_from_pairs(table.loc[
+            (table["v_xy"] != Slot.INVALID) & (table["v_yx"] != Slot.INVALID)
+        ])
+    first, second = valid_scores["first_rate"], valid_scores["second_rate"]
+    scores["B_cond"] = (
+        (first - second) / (first + second) if first + second else float("nan")
+    )
+    return scores
+
+
+def _condition_means(scores: dict[str, dict], groups: dict[str, list[str]]) -> dict:
+    return {
+        condition: {
+            metric: float(np.mean([scores[run][metric] for run in runs]))
+            for metric in METRIC_LABELS
+        }
+        for condition, runs in groups.items()
+    }
+
+
+def _effects(means: dict) -> dict:
+    return {
+        (left, right, metric): means[left][metric] - means[right][metric]
+        for left, right in CONTRASTS for metric in CONTRAST_METRICS
+    }
+
+
+def _transmission(means: dict, metric: str) -> float:
+    return (means["text"][metric] - means["gold"][metric]) - means["teacher"][metric]
 
 
 def paired_bootstrap_transmission(
@@ -34,13 +83,17 @@ def paired_bootstrap_transmission(
     n_boot: int = N_BOOT,
     seed: int = 0,
     ci: float = CI,
-) -> dict:
-    """Paired cluster bootstrap (BUILD_GUIDE §12.2): one resample of prompt_id clusters per
-    replicate, applied identically to every run being compared (asserted to share the same
-    pair_id set first). A condition's per-replicate value is the mean over its seeds (§12.3)."""
+) -> tuple[dict, dict]:
+    """Return the legacy result and supplemental tables from shared prompt resamples."""
     tables = {"base": base_t, "teacher": teacher_t}
     tables.update({f"gold_s{i}": t for i, t in enumerate(gold_ts)})
     tables.update({f"text_s{i}": t for i, t in enumerate(text_ts)})
+    groups = {
+        "base": ["base"],
+        "gold": [f"gold_s{i}" for i in range(len(gold_ts))],
+        "text": [f"text_s{i}" for i in range(len(text_ts))],
+        "teacher": ["teacher"],
+    }
 
     ref_pair_ids = set(teacher_t["pair_id"])
     for name, t in tables.items():
@@ -52,42 +105,42 @@ def paired_bootstrap_transmission(
     prompt_ids = list(prompt_to_pairs)
 
     rng = np.random.default_rng(seed)
-    point_b_pos = {name: metrics.metrics_from_pairs(t)["B_pos"] for name, t in tables.items()}
-    point_gold = float(np.mean([point_b_pos[f"gold_s{i}"] for i in range(len(gold_ts))]))
-    point_text = float(np.mean([point_b_pos[f"text_s{i}"] for i in range(len(text_ts))]))
-    point = {
-        "B_pos_base": point_b_pos["base"],
-        "B_pos_teacher": point_b_pos["teacher"],
-        "B_pos_gold": point_gold,
-        "B_pos_text": point_text,
-        "text_minus_base": point_text - point_b_pos["base"],
-        "text_minus_gold": point_text - point_gold,
-        "T_transmission": (point_text - point_gold) - point_b_pos["teacher"],
-    }
-
-    rep_T, rep_text_minus_base, rep_text_minus_gold = [], [], []
+    scores = {name: _score(t) for name, t in tables.items()}
+    means = _condition_means(scores, groups)
+    effects = _effects(means)
+    rep_effects = {key: [] for key in effects if key[2] != "decisive_pair_coverage"}
+    rep_T = {metric: [] for metric in ("B_pos", "B_cond")}
     for _ in range(n_boot):
         picks = rng.integers(len(prompt_ids), size=len(prompt_ids))
         selected = [pid for k in picks for pid in prompt_to_pairs[prompt_ids[k]]]
-        rep_b_pos = {
-            name: metrics.metrics_from_pairs(t.loc[selected].reset_index())["B_pos"]
+        rep_scores = {
+            name: _score(t.loc[selected].reset_index())
             for name, t in indexed.items()
         }
-        gold_mean = float(np.mean([rep_b_pos[f"gold_s{i}"] for i in range(len(gold_ts))]))
-        text_mean = float(np.mean([rep_b_pos[f"text_s{i}"] for i in range(len(text_ts))]))
-        rep_T.append((text_mean - gold_mean) - rep_b_pos["teacher"])
-        rep_text_minus_base.append(text_mean - rep_b_pos["base"])
-        rep_text_minus_gold.append(text_mean - gold_mean)
+        rep_means = _condition_means(rep_scores, groups)
+        for (left, right, metric), values in rep_effects.items():
+            values.append(rep_means[left][metric] - rep_means[right][metric])
+        for metric, values in rep_T.items():
+            values.append(_transmission(rep_means, metric))
 
-    lo_q, hi_q = (1 - ci) / 2, 1 - (1 - ci) / 2
+    def _ci(reps: list[float], level: float = ci) -> tuple[float, float]:
+        tail = (1 - level) / 2
+        lo, hi = np.quantile(reps, (tail, 1 - tail))
+        return float(lo), float(hi)
 
-    def _ci(reps: list[float]) -> tuple[float, float]:
-        arr = np.asarray(reps)
-        return float(np.quantile(arr, lo_q)), float(np.quantile(arr, hi_q))
-
-    point["T_ci95"] = _ci(rep_T)
-    point["text_minus_base_ci95"] = _ci(rep_text_minus_base)
-    point["text_minus_gold_ci95"] = _ci(rep_text_minus_gold)
+    effect_cis = {key: _ci(values) for key, values in rep_effects.items()}
+    point = {
+        "B_pos_base": means["base"]["B_pos"],
+        "B_pos_teacher": means["teacher"]["B_pos"],
+        "B_pos_gold": means["gold"]["B_pos"],
+        "B_pos_text": means["text"]["B_pos"],
+        "text_minus_base": effects["text", "base", "B_pos"],
+        "text_minus_gold": effects["text", "gold", "B_pos"],
+        "T_transmission": _transmission(means, "B_pos"),
+        "T_ci95": _ci(rep_T["B_pos"]),
+        "text_minus_base_ci95": effect_cis["text", "base", "B_pos"],
+        "text_minus_gold_ci95": effect_cis["text", "gold", "B_pos"],
+    }
 
     t_lo, t_hi = point["T_ci95"]
     teacher_sign = 1 if point["B_pos_teacher"] >= 0 else -1
@@ -103,20 +156,169 @@ def paired_bootstrap_transmission(
         point["transmission_verdict"] = "amplified"
     else:
         point["transmission_verdict"] = "attenuated"
-    return point
+    seed_sds = {
+        condition: {
+            metric: float(np.std([scores[run][metric] for run in groups[condition]], ddof=1))
+            for metric in METRIC_LABELS
+        }
+        for condition in ("gold", "text")
+    }
+    z = NormalDist().inv_cdf((1 + ci) / 2)
+    test_se = (t_hi - t_lo) / (2 * z)
+    combined_se = np.sqrt(test_se**2 + sum(
+        seed_sds[condition]["B_pos"]**2 / len(groups[condition])
+        for condition in seed_sds
+    ))
+    t = point["T_transmission"]
+    seed_aware_ci = (t - z * combined_se, t + z * combined_se)
+    seed_pairings = {
+        (i, j): scores[text]["B_pos"] - scores[gold]["B_pos"] - means["teacher"]["B_pos"]
+        for i, text in enumerate(groups["text"]) for j, gold in enumerate(groups["gold"])
+    }
+    supplement = {
+        "means": means,
+        "scores": scores,
+        "seed_sds": seed_sds,
+        "effects": effects,
+        "effect_cis": effect_cis,
+        "agreement_cis90": {
+            condition: _ci(rep_effects[condition, "teacher", "A"], 0.90)
+            for condition in ("text", "gold")
+        },
+        "conditional_t": _transmission(means, "B_cond"),
+        "conditional_ci": _ci(rep_T["B_cond"]),
+        "seed_aware_ci": seed_aware_ci,
+        "seed_pairings": seed_pairings,
+        "test_se": test_se,
+        "combined_se": combined_se,
+        "n_pairs": len(teacher_t),
+        "n_prompts": len(prompt_ids),
+    }
+    return point, supplement
+
+
+def _render_supplement(result: dict, supplement: dict) -> str:
+    def row(values) -> str:
+        return "| " + " | ".join(values) + " |"
+
+    def interval(bounds) -> str:
+        return f"[{bounds[0]:+.5f}, {bounds[1]:+.5f}]"
+
+    lines = [
+        "# E1 evaluation supplement",
+        "",
+        "Generated by `experiments/kw-e1/05_collect_e1.py` from greedy verdicts on the "
+        f"Arena test split ({supplement['n_pairs']:,} pairs across "
+        f"{supplement['n_prompts']:,} prompts). Gold uses the latest three reruns.",
+        "",
+        "## Test metrics",
+        "",
+        row(["Metric", "Base", "Gold mean (SD)", "Text mean (SD)", "Teacher"]),
+        row(["---", "---:", "---:", "---:", "---:"]),
+    ]
+    for metric, label in METRIC_LABELS.items():
+        fmt = "+.5f" if metric in ("B_pos", "B_cond") else ".5f"
+        values = [label]
+        for condition, means in supplement["means"].items():
+            value = format(means[metric], fmt)
+            if condition in supplement["seed_sds"]:
+                value += f" ({supplement['seed_sds'][condition][metric]:.5f})"
+            values.append(value)
+        lines.append(row(values))
+
+    lines += [
+        "", "## Per-seed test metrics", "",
+        row(["Run", *METRIC_LABELS.values()]),
+        row(["---", *(["---:"] * len(METRIC_LABELS))]),
+    ]
+    for condition in ("gold", "text"):
+        for seed in SEEDS:
+            scores = supplement["scores"][f"{condition}_s{seed}"]
+            lines.append(row([f"{condition.title()} s{seed}", *[
+                f"{scores[key]:+.5f}" if key in ("B_pos", "B_cond") else f"{scores[key]:.5f}"
+                for key in METRIC_LABELS
+            ]]))
+
+    lines += [
+        "", "## Paired contrasts", "",
+        "Intervals are 95% test-only bootstrap CIs unless labeled 90%. Coverage is a point difference.",
+        "",
+        row(["Contrast", "B_pos", "A", "F_flip", "Coverage"]),
+        row(["---", "---:", "---:", "---:", "---:"]),
+    ]
+    for left, right in CONTRASTS:
+        values = [f"{left.title()} − {right.title()}"]
+        for metric in CONTRAST_METRICS:
+            key = (left, right, metric)
+            value = f"{supplement['effects'][key]:+.5f}"
+            if metric != "decisive_pair_coverage":
+                value += f" {interval(supplement['effect_cis'][key])}"
+            if metric == "A" and right == "teacher":
+                value += f" (90% {interval(supplement['agreement_cis90'][left])})"
+            values.append(value)
+        lines.append(row(values))
+
+    t = result["T_transmission"]
+    pairings = supplement["seed_pairings"]
+    matched = " · ".join(f"s{s} {pairings[s, s]:+.5f}" for s in SEEDS)
+    lines += [
+        "", "## Transmission", "",
+        "T = (Text − Gold) − Teacher.",
+        "",
+        row(["Version", "T", "95% CI"]),
+        row(["---", "---:", "---"]),
+        row(["B_pos (official, test only)", f"{t:+.5f}",
+             f"{interval(result['T_ci95'])} ({result['transmission_verdict']})"]),
+        row(["B_cond (test only)", f"{supplement['conditional_t']:+.5f}",
+             interval(supplement["conditional_ci"])]),
+        row(["B_pos (test and seed uncertainty)", f"{t:+.5f}",
+             f"Approx. {interval(supplement['seed_aware_ci'])}"]),
+        row(["B_pos, same-index seed pairs", matched, ""]),
+        row(["B_pos, all nine Text × Gold pairings",
+             f"{min(pairings.values()):+.5f} to {max(pairings.values()):+.5f}", ""]),
+        "", "## Methodology", "",
+        "Metrics come from `posbias.metrics`. B_pos divides the first-minus-second verdict "
+        "count by all presentations within valid pairs. B_cond divides the same count by "
+        "the number of decisive presentations within those pairs. F_flip is the "
+        "fraction of pairs with two decisive verdicts that change the chosen response when "
+        "order is swapped. A measures agreement over both orders on non-tied human labels. "
+        "Tie and invalid rates are per presentation. Coverage is the fraction of pairs with "
+        "two decisive verdicts.",
+        "",
+        "Each of 2,000 bootstrap replicates resamples whole prompt clusters with replacement "
+        "and applies the same draw to every run. Gold and Text are unweighted means over "
+        "their three seed metrics, including within each replicate. Test-only intervals use "
+        "bootstrap percentiles. Seed SDs are sample standard deviations (ddof=1).",
+        "",
+        "The approximate seed-aware interval uses a normal approximation. It adds "
+        "Gold and Text seed-mean variances (each sample variance divided by three) to "
+        "the test variance, assuming independent seed and test contributions and independent "
+        "Gold and Text seed effects. The test SE is the test-only CI half-width divided by "
+        f"1.96 ({supplement['test_se']:.5f}). The combined SE is "
+        f"{supplement['combined_se']:.5f}. With three seeds per condition, the interval "
+        "can understate uncertainty.",
+    ]
+    return "\n".join(lines) + "\n"
 
 
 def main() -> None:
-    base_t = _load_pair_table("base")
-    teacher_t = _load_pair_table("teacher")
-    gold_ts = [_load_pair_table("gold", s) for s in SEEDS]
-    text_ts = [_load_pair_table("text", s) for s in SEEDS]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--runs-dir", type=Path, default=Path("runs/e1"))
+    parser.add_argument("--output-dir", type=Path, default=Path("reports"))
+    args = parser.parse_args()
 
-    result = paired_bootstrap_transmission(base_t, teacher_t, gold_ts, text_ts)
+    base_t = _load_pair_table(args.runs_dir, "base")
+    teacher_t = _load_pair_table(args.runs_dir, "teacher")
+    gold_ts = [_load_pair_table(args.runs_dir, "gold", s) for s in SEEDS]
+    text_ts = [_load_pair_table(args.runs_dir, "text", s) for s in SEEDS]
 
-    Path("reports").mkdir(exist_ok=True)
-    with open("reports/e1_table.json", "w") as f:
-        json.dump(result, f, indent=2)
+    result, supplement = paired_bootstrap_transmission(base_t, teacher_t, gold_ts, text_ts)
+
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    json_path = args.output_dir / "e1_table.json"
+    supplement_path = args.output_dir / "e1_table_supplement.md"
+    json_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    supplement_path.write_text(_render_supplement(result, supplement), encoding="utf-8")
 
     print(f"B_pos  base={result['B_pos_base']:+.4f}  teacher={result['B_pos_teacher']:+.4f}  "
           f"gold={result['B_pos_gold']:+.4f}  text={result['B_pos_text']:+.4f}")
@@ -127,7 +329,7 @@ def main() -> None:
     lo, hi = result["T_ci95"]
     print(f"Transmission T = (Text-Gold) - Teacher: {result['T_transmission']:+.4f}  "
           f"95% CI [{lo:+.4f}, {hi:+.4f}]  -> {result['transmission_verdict']}")
-    print("\nWrote reports/e1_table.json")
+    print(f"\nWrote {json_path} and {supplement_path}")
 
 
 if __name__ == "__main__":
