@@ -25,6 +25,7 @@ CONDITIONS = (
     "swapfilter",
     "rand-swapsize",
     "strat-swapsize",
+    "strat-within-swapsize",
 )
 
 
@@ -123,6 +124,41 @@ def audit_training(run: Path, steps: int) -> dict:
     return {"steps": steps, "first_loss": records[0]["loss"], "last_loss": records[-1]["loss"]}
 
 
+def within_order_difficulty_strata(
+    pool: pd.DataFrame, teacher: pd.DataFrame
+) -> tuple[pd.DataFrame, dict]:
+    """Supplementary control: mean of per-order max T=1 slot probabilities.
+
+    Unlike the original content-averaged confidence, this does not directly penalize
+    cross-order disagreement. It is a certainty proxy, not an independent measure of
+    difficulty. Keep the full pool (including ties), length bins and sampling unchanged.
+    """
+    from subsets import assign_quantile_bins, quantile_cuts, swap_consistent_pair_ids
+    from training_table import build_soft_table
+
+    # Reuse the builder's key, score and exact E1 Text/teacher verdict checks.
+    soft = build_soft_table(pool, teacher, 1.0)
+    per_order = np.stack(soft["target_probs"].to_numpy()).max(axis=1)
+    conf = soft.assign(conf=per_order).groupby("pair_id")["conf"].mean()
+    pairs = pool.drop_duplicates("pair_id").set_index("pair_id").sort_index()
+    out = pd.DataFrame(
+        {
+            "conf": conf.reindex(pairs.index),
+            "len_diff": (pairs["response_x"].str.len() - pairs["response_y"].str.len()).abs(),
+            "teacher_swap_consistent": pairs.index.isin(swap_consistent_pair_ids(pool)),
+        },
+        index=pairs.index,
+    )
+    cuts = {
+        "conf_quintile_cuts": quantile_cuts(out["conf"], 5),
+        "len_diff_tercile_cuts": quantile_cuts(out["len_diff"], 3),
+    }
+    out["conf_bin"] = assign_quantile_bins(out["conf"], cuts["conf_quintile_cuts"])
+    out["len_bin"] = assign_quantile_bins(out["len_diff"], cuts["len_diff_tercile_cuts"])
+    out["stratum"] = out["conf_bin"] * 3 + out["len_bin"]
+    return out.reset_index(), cuts
+
+
 def build(args) -> tuple[pd.DataFrame, dict]:
     # Lazy imports allow file-based training on kw without the kc builders.
     try:
@@ -140,7 +176,9 @@ def build(args) -> tuple[pd.DataFrame, dict]:
         ) from exc
 
     paths = [args.pairs, *args.text_tables]
-    needs_teacher = args.condition.startswith("soft-") or args.condition == "strat-swapsize"
+    needs_teacher = args.condition.startswith("soft-") or args.condition in (
+        "strat-swapsize", "strat-within-swapsize"
+    )
     if needs_teacher:
         paths.append(args.teacher)
     for path in paths:
@@ -160,8 +198,13 @@ def build(args) -> tuple[pd.DataFrame, dict]:
         ids = swap
         if args.condition == "rand-swapsize":
             ids = random_subset_pair_ids(pool["pair_id"], len(swap), args.seed)
-        elif args.condition == "strat-swapsize":
-            strata, cuts = difficulty_strata(pool, pd.read_parquet(args.teacher))
+        elif args.condition in ("strat-swapsize", "strat-within-swapsize"):
+            strata_builder = (
+                within_order_difficulty_strata
+                if args.condition == "strat-within-swapsize"
+                else difficulty_strata
+            )
+            strata, cuts = strata_builder(pool, pd.read_parquet(args.teacher))
             ids = stratified_subset_pair_ids(strata, swap, args.seed)
             counts = (
                 strata.assign(
@@ -173,6 +216,39 @@ def build(args) -> tuple[pd.DataFrame, dict]:
             if not counts["swap"].equals(counts["selected"]):
                 raise ValueError("stratum counts do not match SwapFilter")
             info.update(cuts=cuts, strata=counts.reset_index().to_dict("records"))
+            if args.condition == "strat-within-swapsize":
+                marked = strata.assign(
+                    selected=strata["pair_id"].isin(ids),
+                    swap=strata["pair_id"].isin(swap),
+                )
+                summaries = {}
+                for name, group in (
+                    ("pool", marked),
+                    ("swapfilter", marked.loc[marked["swap"]]),
+                    ("selected", marked.loc[marked["selected"]]),
+                ):
+                    summaries[name] = {
+                        "n_pairs": len(group),
+                        "confidence_mean": float(group["conf"].mean()),
+                        "confidence_quantiles": group["conf"].quantile(
+                            [0, 0.2, 0.4, 0.5, 0.6, 0.8, 1]
+                        ).tolist(),
+                        "len_diff_mean": float(group["len_diff"].mean()),
+                        "len_diff_quantiles": group["len_diff"].quantile(
+                            [0, 1 / 3, 0.5, 2 / 3, 1]
+                        ).tolist(),
+                        "swap_consistent_fraction": float(group["swap"].mean()),
+                    }
+                info.update(
+                    confidence_method="mean_per_order_max_t1",
+                    confidence_formula="0.5 * (max(p_XY) + max(p_YX)); slots FIRST,SECOND,TIE",
+                    candidate_pool="full_text_pool_including_ties",
+                    diagnostic_quantiles={
+                        "confidence": [0, 0.2, 0.4, 0.5, 0.6, 0.8, 1],
+                        "len_diff": [0, 1 / 3, 0.5, 2 / 3, 1],
+                    },
+                    selection_diagnostics=summaries,
+                )
         table = restrict_to_pairs(pool, ids)
         info.update(
             swapfilter_n_pairs=len(swap),

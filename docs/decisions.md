@@ -48,6 +48,7 @@ abstract leaves open. Full rules: BUILD_GUIDE.md §3.
 | D12 | Arena scope | single-turn, decisive human votes only | 1 person | Nov 15 |
 
 ## Log (newest first; one line each: date - decision - why)
+- 2026-11-24 - User requested an additive E3 sensitivity control `strat-within-swapsize`: use mean per-order maximum T=1 restricted-slot probability for confidence, keeping the original full pool (including ties), 5x3 stratified sampling, hard labels and training budget. Preserve the original control and H2 confidence definition; this post-results addition is exploratory, not a replacement for the frozen confirmatory design. Code implementation only; no training authorized or launched.
 - 2026-11-14 - MT-Bench pair IDs include the unordered model pair because identical response text can occur in distinct judged comparisons - preserve unique evaluation pairs.
 - 2026-11-13 - Abstract is the source of truth; planning-note deviations reverted (teacher is
   Qwen2.5-7B-Instruct, one VM type, abstract metric hierarchy and timeline) - team decision.

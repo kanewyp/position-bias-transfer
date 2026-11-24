@@ -101,11 +101,11 @@ def test_real_builders_export_all_conditions_with_verified_targets(inputs, condi
     assert len(table) == (60 if condition.startswith("soft") else 40)
     assert {"response_x", "response_y"} <= set(table)
     assert len(manifest["inputs"]) == (
-        5 if condition.startswith("soft") or condition == "strat-swapsize" else 4
+        5 if condition.startswith("soft") or condition.startswith("strat-") else 4
     )
     if condition == "swapfilter":
         assert manifest["label_B_pos"] == 0 and manifest["label_F_flip"] == 0
-    if condition == "strat-swapsize":
+    if condition.startswith("strat-"):
         assert all(s["swap"] == s["selected"] for s in manifest["strata"])
     with pytest.raises(SystemExit):
         prepare(condition)  # no export overwrite
@@ -121,6 +121,88 @@ def test_real_builders_export_all_conditions_with_verified_targets(inputs, condi
             "--skip-prepared",
         ]
     )
+
+
+def test_within_confidence_measures_certainty_without_content_averaging(inputs):
+    from confidence import teacher_confidence
+    from training_table import load_text_pool
+
+    pool = load_text_pool(
+        pd.read_parquet("data/pairs_v1.parquet"), 30,
+        [f"runs/e1/text__s{s}/train_table.parquet" for s in range(3)],
+    )
+    teacher = pd.read_parquet("data/teacher_v1/train.parquet")
+    strata, cuts = entry.within_order_difficulty_strata(pool, teacher)
+    indexed = strata.set_index("pair_id")
+    expected = np.array([0.55 + 0.4 * i / 29 for i in range(30)])
+    np.testing.assert_allclose(indexed["conf"], expected)
+    old = teacher_confidence(teacher).set_index("pair_id")
+    # p00 confidently picks FIRST in both orders; only the old measure penalizes it.
+    assert indexed.loc["p00", "conf"] == pytest.approx(0.55)
+    assert old.loc["p00", "conf"] == pytest.approx(0.455)
+    assert not indexed.loc["p00", "teacher_swap_consistent"]
+    assert indexed.loc["p01", "teacher_swap_consistent"]
+    np.testing.assert_allclose(cuts["conf_quintile_cuts"], np.quantile(expected, [.2, .4, .6, .8]))
+    shuffled, shuffled_cuts = entry.within_order_difficulty_strata(
+        pool.sample(frac=1, random_state=1), teacher.sample(frac=1, random_state=2)
+    )
+    pd.testing.assert_frame_equal(strata, shuffled)
+    assert cuts == shuffled_cuts
+    for malformed in (
+        teacher.iloc[1:],
+        pd.concat([teacher, teacher.iloc[:1]]),
+        teacher.assign(lp_a=np.nan),
+        teacher.assign(constrained_slot="TIE"),
+    ):
+        with pytest.raises(ValueError):
+            entry.within_order_difficulty_strata(pool, malformed)
+
+
+def test_within_confidence_keeps_tie_pairs_and_rejects_degenerate_bins(inputs):
+    from training_table import load_text_pool
+
+    pool = load_text_pool(
+        pd.read_parquet("data/pairs_v1.parquet"), 30,
+        [f"runs/e1/text__s{s}/train_table.parquet" for s in range(3)],
+    )
+    teacher = pd.read_parquet("data/teacher_v1/train.parquet")
+    mask = teacher["pair_id"].eq("p29")
+    teacher.loc[mask, ["lp_a", "lp_b", "lp_c"]] = np.log([.02, .03, .95])
+    teacher.loc[mask, "constrained_slot"] = "TIE"
+    pool.loc[pool["pair_id"].eq("p29"), "target_probs"] = pd.Series(
+        [np.array([0., 0., 1.])] * 2, index=pool.index[pool["pair_id"].eq("p29")]
+    )
+    strata, _ = entry.within_order_difficulty_strata(pool, teacher)
+    tie = strata.set_index("pair_id").loc["p29"]
+    assert len(strata) == 30
+    assert tie["conf"] == pytest.approx(.95)
+    assert not tie["teacher_swap_consistent"]
+    # Saturated/tied confidences must not silently change the stratification scheme.
+    teacher[["lp_a", "lp_b", "lp_c"]] = np.log([.02, .03, .95])
+    teacher["constrained_slot"] = "TIE"
+    pool["target_probs"] = [np.array([0., 0., 1.])] * len(pool)
+    with pytest.raises(ValueError, match="degenerate quantile"):
+        entry.within_order_difficulty_strata(pool, teacher)
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_within_subset_preserves_original_labels_and_records_diagnostics(inputs, seed):
+    path = prepare("strat-within-swapsize", seed)
+    selected = pd.read_parquet(path)
+    manifest = json.loads(path.with_suffix(".json").read_text())
+    source = pd.read_parquet("runs/e1/text__s0/train_table.parquet")
+    keys = ["pair_id", "order"]
+    expected = source.loc[source["pair_id"].isin(selected["pair_id"])].sort_values(keys)
+    np.testing.assert_array_equal(np.stack(selected["target_probs"]), np.stack(expected["target_probs"]))
+    assert manifest["confidence_method"] == "mean_per_order_max_t1"
+    assert manifest["candidate_pool"] == "full_text_pool_including_ties"
+    d = manifest["selection_diagnostics"]
+    assert d["pool"]["n_pairs"] == 30
+    assert d["selected"]["n_pairs"] == d["swapfilter"]["n_pairs"] == 20
+    assert d["selected"]["swap_consistent_fraction"] == pytest.approx(
+        manifest["overlap_with_swapfilter"] / 20
+    )
+    assert all(s["swap"] == s["selected"] for s in manifest["strata"])
 
 
 def test_reject_wrong_seed_tampered_table_and_missing_order(inputs):

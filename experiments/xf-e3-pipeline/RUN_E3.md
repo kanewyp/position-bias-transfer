@@ -1,5 +1,52 @@
 # E3 training, adapter evaluation, and smoke checks
 
+## Supplementary within-order confidence control
+
+`strat-within-swapsize` is an additive sensitivity condition requested on 2026-11-24,
+after viewing the original E3 results. It does not replace `strat-swapsize` or alter
+the frozen H2 confidence bins. Only the confidence used for subset stratification changes:
+
+```
+p_order = softmax([lp_a, lp_b, lp_c])  # restricted slots, T=1
+confidence = (max(p_XY) + max(p_YX)) / 2
+```
+
+The maximum is taken BEFORE combining orders; no content averaging is performed.
+This measures per-presentation certainty, not calibrated difficulty or correctness.
+Both consistent and inconsistent decisive judgments can have high confidence.
+TIE remains one of the three slots in the maximum.
+
+Reuse the same full 8,000-pair E1 Text pool, including teacher ties, the same
+5 confidence quintiles x 3 character-length-gap terciles (fit on that train pool),
+and the existing selection RNG. In each stratum, uniformly sample without replacement
+the number of pairs retained there by SwapFilter. Overlap with SwapFilter is allowed.
+Both orders and the original hard teacher targets are copied unchanged. This condition
+does NOT additionally restrict the candidate pool to decisive teacher pairs.
+Duplicate quantile boundaries fail explicitly, as in the original control; no silent
+bin-count or candidate-pool changes are made.
+
+On a checkout with the kc builders available, run from repository root using the
+updated entry bundle (the original remote bundle does not include this condition):
+
+```bash
+PYTHONPATH="$PWD/src:$PWD/experiments/kc-e3" uv run --no-sync python \
+  /absolute/path/to/updated-entry/train_e3.py \
+  --condition strat-within-swapsize --seed 0 --prepare-only
+```
+
+Repeat with seeds 1 and 2 when ready to inspect all three selections. This only
+exports data; it loads no model. Outputs are separately named
+`data/e3_tables/strat-within-swapsize__s<seed>.parquet` and `.json`, and existing
+exports are not overwritten. The JSON records the formula, cut points, per-stratum
+pool/SwapFilter/selected counts, overlap/Jaccard, label metrics, and confidence/length
+summaries for the pool, SwapFilter and selection. Compare these diagnostics with
+the original control before deciding whether to train. Strong residual overlap is
+a possible finding, not a reason to force inconsistent samples into the control.
+
+The new condition is also accepted by `run_formal.py` and `eval_e3.py` through their
+shared condition list. Training requires the corrected kw trainer and the exported
+table, just like the existing conditions. No new GPU validation is implied.
+
 ## Formal runs: teammate handoff
 
 Code branch: **`xf/e3-training-pipeline`**, directory
