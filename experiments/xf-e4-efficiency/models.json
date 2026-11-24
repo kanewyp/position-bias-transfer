@@ -1,0 +1,51 @@
+{
+  "pairs": "data/pairs_v1.parquet",
+  "output": "runs/e4",
+  "n_pairs": 1000,
+  "warmup_pairs": 32,
+  "sample_seed": 42,
+  "repeats": 3,
+  "hourly_rate_usd": 0.71,
+  "max_model_len": 2064,
+  "engine": {
+    "dtype": "bfloat16",
+    "tensor_parallel_size": 1,
+    "gpu_memory_utilization": 0.9,
+    "max_num_seqs": 32,
+    "max_num_batched_tokens": 4096,
+    "enable_prefix_caching": false,
+    "seed": 0
+  },
+  "models": {
+    "teacher": {
+      "enabled": true,
+      "model": "Qwen/Qwen2.5-7B-Instruct",
+      "adapter": null,
+      "seed": 0,
+      "selection": "Frozen teacher"
+    },
+    "base": {
+      "enabled": true,
+      "model": "Qwen/Qwen2.5-1.5B-Instruct",
+      "adapter": null,
+      "seed": 0,
+      "selection": "Untrained student baseline"
+    },
+    "e1_student": {
+      "enabled": false,
+      "model": "Qwen/Qwen2.5-1.5B-Instruct",
+      "adapter": null,
+      "seed": null,
+      "condition": null,
+      "selection": null
+    },
+    "e3_student": {
+      "enabled": false,
+      "model": "Qwen/Qwen2.5-1.5B-Instruct",
+      "adapter": null,
+      "seed": null,
+      "condition": null,
+      "selection": null
+    }
+  }
+}
