@@ -12,6 +12,7 @@ before timing. E3 is deliberately pending; no recipe or seed has been selected.
   the actual inputs plus hashes. Warmup uses 32 separate test pairs.
 - `run` loads one model per process and warms it up. Three timed calls use the
   same input order. CUDA synchronization brackets `judge.score()`.
+  vLLM workers use `spawn`, avoiding CUDA reinitialization failures from `fork`.
 - The timed scope includes prompt construction/tokenization, one-token greedy
   generation, all A/B/C log-probability fallback work, and returning the scored
   frame. It excludes model loading, warmup, validation, metric computation and

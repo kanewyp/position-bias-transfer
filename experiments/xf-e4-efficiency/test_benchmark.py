@@ -1,6 +1,7 @@
 """CPU protocol tests: no model downloads, serving engine or CUDA required."""
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -91,8 +92,10 @@ def test_cpu_artifacts_summary_and_comparability(cfg, monkeypatch):
     monkeypatch.setitem(sys.modules, 'torch', SimpleNamespace(cuda=cuda, version=SimpleNamespace(cuda='fake')))
     monkeypatch.setattr(posbias.judge, 'VLLMJudge', FakeJudge)
     e4.prepare(cfg)
+    monkeypatch.setenv('VLLM_WORKER_MULTIPROC_METHOD', 'fork')
     for name in ('teacher', 'base'):
         e4.run(cfg, name)
+        assert os.environ['VLLM_WORKER_MULTIPROC_METHOD'] == 'spawn'
     e4.summarize(cfg)
     rows = json.loads((Path(cfg['output']) / 'summary.json').read_text())['models']
     assert len(rows) == 2

@@ -8,6 +8,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import platform
 import re
 import statistics
@@ -162,6 +163,9 @@ def run(cfg, name):
     output = Path(cfg['output']) / f'{name}__s{spec["seed"]}' / 'eval' / 'test'
     if output.exists():
         raise ValueError(f'Refusing to overwrite existing result: {output}')
+    # CUDA checks in this process may initialize CUDA before vLLM launches workers.
+    # fork cannot safely inherit that context; configure spawn before importing vLLM.
+    os.environ['VLLM_WORKER_MULTIPROC_METHOD'] = 'spawn'
     import torch
     from posbias.judge import VLLMJudge
 
@@ -199,6 +203,7 @@ def run(cfg, name):
         'gpu_total_memory': torch.cuda.get_device_properties(0).total_memory,
         'versions': versions, 'platform': platform.platform(),
         'cuda': torch.version.cuda, 'entry_sha256': digest(__file__),
+        'worker_multiproc_method': os.environ['VLLM_WORKER_MULTIPROC_METHOD'],
         'judge_sha256': digest(Path(sys.modules['posbias.judge'].__file__)),
         'adapter_sha256': adapter_hashes, 'load_seconds': load_seconds,
         'warmup_seconds': warmup_seconds,
@@ -258,7 +263,7 @@ def summarize(cfg):
         same = {k: saved[k] for k in (
             'workload', 'engine', 'max_model_len', 'prompt_version', 'repeats',
             'hourly_rate_usd', 'gpu', 'gpu_total_memory', 'versions', 'cuda',
-            'entry_sha256', 'judge_sha256')}
+            'entry_sha256', 'judge_sha256', 'worker_multiproc_method')}
         if identity is not None and same != identity:
             raise ValueError('Incomparable runs: workload, GPU, code or runtime settings differ')
         identity = same
