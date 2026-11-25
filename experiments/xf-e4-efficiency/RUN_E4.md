@@ -110,6 +110,22 @@ When assembling the final E4 report, cite those source run configs/logs and stat
 whether labeling cost is shared across students. This benchmark does not claim
 training-inclusive savings or calculate a break-even point without these inputs.
 
+## Five-model suite selected on 2026-11-25
+
+`models_formal_20261125.json` enables Teacher, Base, Text, SwapFilter and Soft-T4.
+All timed adapters use fixed training seed 0, not the best test/validation seed.
+Soft temperature is selected by the three-seed mean validation greedy A:
+T1 = 0.6271403671, T2 = 0.6288834205, T4 = 0.6298574797. Thus T4 is selected;
+the small descriptive difference is not a significance claim. Exact temperature
+ties would select the smaller T. This suite uses the same benchmark settings
+as the template and writes to `runs/e4_formal_20261125/result`.
+
+Pass `--config experiments/xf-e4-efficiency/models_formal_20261125.json` before
+each command when reproducing this suite. Prepare the corresponding three adapter
+directories first. Original validation metrics, their completion markers and
+500-step training configs are preserved in the run's `selection/` directory.
+The default template remains unfilled for users choosing another suite.
+
 ## CPU validation
 
 ```bash
