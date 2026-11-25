@@ -4,6 +4,7 @@ already saved by 03_train.py (BUILD_GUIDE §4.3 run-folder contract).
 
 Usage:
   uv run python experiments/kw-e1/04_eval_trained.py --condition gold --seed 0
+Gold has seeds 0-5 (s3-s5 added 2026-11-25), Text has seeds 0-2 (docs/decisions.md).
 """
 
 from __future__ import annotations
@@ -21,13 +22,16 @@ from posbias.judge import VLLMJudge
 
 STUDENT = "Qwen/Qwen2.5-1.5B-Instruct"
 MAX_MODEL_LEN = 2048 + 16
+SEEDS = {"gold": (0, 1, 2, 3, 4, 5), "text": (0, 1, 2)}  # docs/decisions.md, 2026-11-25
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--condition", choices=["gold", "text"], required=True)
-    ap.add_argument("--seed", type=int, required=True, choices=[0, 1, 2])
+    ap.add_argument("--condition", choices=sorted(SEEDS), required=True)
+    ap.add_argument("--seed", type=int, required=True, choices=sorted({s for v in SEEDS.values() for s in v}))
     args = ap.parse_args()
+    if args.seed not in SEEDS[args.condition]:
+        raise SystemExit(f"{args.condition} has seeds {SEEDS[args.condition]}; got --seed {args.seed}")
 
     run_dir = Path(f"runs/e1/{args.condition}__s{args.seed}")
     adapter_dir = run_dir / "adapter"

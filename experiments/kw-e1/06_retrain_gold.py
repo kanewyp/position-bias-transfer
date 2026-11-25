@@ -10,8 +10,13 @@ The original E1 runs used experiments/kw-e1/03_train.py at d8d9050: true batch-m
 micro_batch = 2 here. Output goes to the canonical runs/e1/gold__s<seed>/ (BUILD_GUIDE §4.3), which
 E2 reads as q = 0. Evaluate afterwards with 04_eval_trained.py --condition gold --seed <seed>.
 
+Seeds 3-5 were added on 2026-11-25 (six Gold seeds in total, decided before any s3-s5 result; see
+docs/decisions.md). They use exactly the same trainer and settings as s0-s2. Gold's seed SD is about
+four times Text's, so the extra seeds go to Gold only; Text stays at s0-s2.
+
 Usage (on the VM, from a clean committed checkout):
   uv run python experiments/kw-e1/06_retrain_gold.py --seed 0
+  bash experiments/kw-e1/run_gold_seeds.sh        # trains and evaluates s3-s5
 """
 
 from __future__ import annotations
@@ -28,11 +33,12 @@ from posbias.conditions import build_gold_table
 
 PAIRS_PATH = "data/pairs_v1.parquet"
 MICRO_BATCH = 2  # the original E1 runs' value (their train_config.json)
+GOLD_SEEDS = (0, 1, 2, 3, 4, 5)  # s0-s2 trained 2026-11-21; s3-s5 added 2026-11-25
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--seed", type=int, choices=[0, 1, 2], required=True)
+    ap.add_argument("--seed", type=int, choices=GOLD_SEEDS, required=True)
     args = ap.parse_args()
 
     dirty = subprocess.run(
@@ -63,7 +69,11 @@ def main() -> None:
             "experiment": "e1",
             "condition": "gold",
             "train_data": PAIRS_PATH,
-            "note": "retrain with posbias.train; originals archived at runs/e1/_superseded/",
+            "note": (
+                "retrain with posbias.train; originals archived at runs/e1/_superseded/"
+                if args.seed <= 2
+                else "additional Gold seed (six in total), added 2026-11-25; same settings as s0-s2"
+            ),
         },
     )
 

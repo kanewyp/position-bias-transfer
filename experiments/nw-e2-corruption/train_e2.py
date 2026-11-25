@@ -5,8 +5,12 @@ prompt, LoRA, optimizer, steps, batch) is identical to E1 Gold.
 
 q = 0 is not trained here: it is E1 Gold (runs/e1/gold__s*), read by collect_e2.py.
 
+Seeds 3-5 (added 2026-11-25, docs/decisions.md) currently exist for q = 0.25 only, both modes; each
+seed draws its own treated set via selection_seed(seed), nested across q as for s0-s2.
+
 Usage:
   uv run python experiments/nw-e2-corruption/train_e2.py --mode dir --q 0.25 --seed 0
+  bash experiments/nw-e2-corruption/run_extra_seeds.sh     # dir/noise q = 0.25, seeds 3-5
 """
 
 from __future__ import annotations
@@ -27,7 +31,7 @@ from posbias.conditions import (
 
 Q_VALUES = (0.25, 0.5, 0.75, 1.0)
 PAIRS_PATH = "data/pairs_v1.parquet"
-
+SEEDS = (0, 1, 2, 3, 4, 5)  # s3-s5 added 2026-11-25 (docs/decisions.md)
 
 def condition_name(mode: str, q: float) -> str:
     return f"{mode}-q{round(q * 100)}"
@@ -37,7 +41,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["dir", "noise"], required=True)
     ap.add_argument("--q", type=float, choices=Q_VALUES, required=True)
-    ap.add_argument("--seed", type=int, choices=[0, 1, 2], required=True)
+    ap.add_argument("--seed", type=int, choices=SEEDS, required=True)
     ap.add_argument("--n-pairs", type=int, default=trainer.N_PAIRS)
     ap.add_argument("--steps", type=int, default=trainer.S_STEPS)
     ap.add_argument("--effective-batch", type=int, default=trainer.E_BATCH)
