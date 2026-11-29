@@ -9,7 +9,7 @@ the project report. One file per experiment; each was added on its own branch (`
 | [E1.md](E1.md) | Bias decomposition: Base / Gold / Text / Teacher | descriptive | **final** | The student inherits all of the teacher's position bias and amplifies it in distribution (T = +0.074; moderate evidence; not seen OOD) |
 | [E2.md](E2.md) | Label-corruption dose–response (directional vs noise) | H1 | **final** | H1 supported: directional label bias is amplified about 2× (E_pos > 0 at every dose; slope +1.09); greedy B_pos saturates from q = 50%, but the log-odds position component keeps rising while content ranking is preserved |
 | [E3.md](E3.md) | Distillation recipes: Text, Soft(T), SwapFilter, controls | H2, H3 | **final** (one supplementary control incomplete) | H3 supported: SwapFilter is matched in agreement to Text and to a size-matched random subset and cuts F_flip by 0.26 and 0.23 (B_pos 0.046 vs 0.288); H2 not supported (Soft − Text ≈ 0.01); student bias tracks training-label bias; no student can be matched to the teacher under the frozen rule (teacher ties), but SwapFilter matches it once ties are neutralised |
-| E4.md | Throughput and cost | practicality | pending (`final/e4`) | |
+| [E4.md](E4.md) | Throughput and cost | practicality | **final** | Distilled 1.5B judges are 3.5× faster and 71% cheaper per judgment than the 7B teacher on one L4 (112 s vs 390 s for 2,000 judgments); the recipe does not change serving cost, so SwapFilter's bias reduction is free at inference; training-inclusive break-even is about 33–41k pairs |
 | E5.md | MT-Bench (OOD) replication | robustness | pending (`final/e5`) | |
 
 ## Project in one paragraph

@@ -1,0 +1,59 @@
+{
+  "pairs": "data/pairs_v1.parquet",
+  "output": "runs/e4_formal_20261125/result",
+  "n_pairs": 1000,
+  "warmup_pairs": 32,
+  "sample_seed": 42,
+  "repeats": 3,
+  "hourly_rate_usd": 0.71,
+  "max_model_len": 2064,
+  "engine": {
+    "dtype": "bfloat16",
+    "tensor_parallel_size": 1,
+    "gpu_memory_utilization": 0.9,
+    "max_num_seqs": 32,
+    "max_num_batched_tokens": 4096,
+    "enable_prefix_caching": false,
+    "seed": 0
+  },
+  "models": {
+    "teacher": {
+      "enabled": true,
+      "model": "Qwen/Qwen2.5-7B-Instruct",
+      "adapter": null,
+      "seed": 0,
+      "selection": "Frozen teacher"
+    },
+    "base": {
+      "enabled": true,
+      "model": "Qwen/Qwen2.5-1.5B-Instruct",
+      "adapter": null,
+      "seed": 0,
+      "selection": "Untrained student baseline"
+    },
+    "text": {
+      "enabled": true,
+      "model": "Qwen/Qwen2.5-1.5B-Instruct",
+      "adapter": "runs/e1/text__s0/adapter",
+      "seed": 0,
+      "condition": "text",
+      "selection": "Method baseline/representative; training seed 0 fixed before timing, not selected by test or speed"
+    },
+    "swapfilter": {
+      "enabled": true,
+      "model": "Qwen/Qwen2.5-1.5B-Instruct",
+      "adapter": "runs/e3/swapfilter__s0/adapter",
+      "seed": 0,
+      "condition": "swapfilter",
+      "selection": "Method baseline/representative; training seed 0 fixed before timing, not selected by test or speed"
+    },
+    "soft-t4": {
+      "enabled": true,
+      "model": "Qwen/Qwen2.5-1.5B-Instruct",
+      "adapter": "runs/e3/soft-t4__s0/adapter",
+      "seed": 0,
+      "condition": "soft-t4",
+      "selection": "Temperature 4 maximizes mean greedy validation A over seeds 0/1/2; training seed 0 fixed before timing"
+    }
+  }
+}
