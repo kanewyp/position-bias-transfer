@@ -207,11 +207,10 @@ Three independent causes, usually stacked together:
    Without this, checkpointing can fail to reduce memory as expected when combined with a
    frozen base model + LoRA adapters.
 3. **Micro-batch size too large for the longest sequences in the data.** Lower it:
-   ```bash
-   uv run python experiments/kw-e1/03_train.py --condition gold --seed 0 --micro-batch 2
-   ```
-   (or `1` if still OOMing). `experiments/kw-e1/run_all.sh` honors a `MICRO_BATCH` env var:
-   `MICRO_BATCH=2 bash experiments/kw-e1/run_all.sh`.
+   pass `micro_batch=` to `posbias.train.train(...)` (or `1` if still OOMing). With
+   `GRAD_SCALING = "mean"` the gradient does not depend on micro_batch, but keep 2 to match E1
+   (see `docs/decisions.md`, 2026-11-21). Do not use `experiments/kw-e1/03_train.py`: its committed
+   version does not compile and its resume path is broken.
 
 **Do not "fix" OOM by silently skipping a batch.** This is a rigor requirement, not a style
 preference: BUILD_GUIDE §10.4 requires every condition/seed to train on the exact same N pairs
@@ -219,7 +218,7 @@ with the exact same effective batch — silently dropping an example on transien
 would make conditions subtly non-comparable. Instead, on OOM, recursively split the offending
 micro-batch into smaller pieces and backward each piece with a correctly scaled weight so the
 total gradient contribution is mathematically identical to processing it as one batch (see
-`backward_with_oom_retry` in `experiments/kw-e1/03_train.py` for the reference implementation).
+`backward_with_oom_retry` in `src/posbias/train.py`).
 Only raise an error (don't continue) if even a single example OOMs — that means the VM
 genuinely doesn't have enough memory for this data, not that retry logic can help.
 
@@ -298,12 +297,12 @@ piped — add `-u`: `uv run python -u experiments/kw-e1/03_train.py ...`.
 - **Never re-derive something that already has a tested implementation.** Before writing new
   code, grep `src/posbias/` for anything that already does what you need — content/slot
   conversion, metrics, and the judge output contract must only ever exist once (`core.py`,
-  `metrics.py`, `judge.py`). E2/E3 should reuse `experiments/kw-e1/training_table.py`'s pattern
-  and `03_train.py`'s trainer, not reimplement the training loop.
+  `metrics.py`, `judge.py`). E2/E3 should build tables with `posbias.conditions`
+  and train with `posbias.train` (GRAD_SCALING "mean", micro_batch 2), not reimplement the loop.
 - **When prompting a coding agent (Claude Code or similar) to implement a new experiment slice,**
   explicitly point it at the relevant section numbers and tell it what to reuse, e.g.:
   > "Implement E2's corruption builder per BUILD_GUIDE.md §9.4. Reuse `VLLMJudge` from
-  > `src/posbias/judge.py` and the training loop in `experiments/kw-e1/03_train.py` — don't
+  > `src/posbias/judge.py` and the trainer in `src/posbias/train.py` — don't
   > rewrite the trainer. q=0 must read `runs/e1/gold__s*` directly, not retrain it. Check
   > `decisions.md` for any frozen defaults before picking your own numbers."
   Agents (including this one, across this whole session) **will guess plausible-looking
