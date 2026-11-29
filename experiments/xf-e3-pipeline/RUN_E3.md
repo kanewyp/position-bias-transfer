@@ -2,8 +2,9 @@
 
 ## Supplementary within-order confidence control
 
-Archived supplementary results: [seed 2 report](../../reports/e3_within_confidence_seed2.md)
-(val/test/OOD log aggregates; exploratory, with provenance and verification limits).
+Archived supplementary results: [verified three-seed report](../../reports/e3_within_confidence_three_seed.md)
+(complete val/test/OOD, paired intervals and verification manifest; exploratory).
+The [original seed 2 log snapshot](../../reports/e3_within_confidence_seed2.md) remains available.
 
 `strat-within-swapsize` is an additive sensitivity condition requested on 2026-11-24,
 after viewing the original E3 results. It does not replace `strat-swapsize` or alter

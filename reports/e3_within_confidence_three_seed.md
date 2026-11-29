@@ -1,0 +1,78 @@
+# E3 新 confidence 对照：三个 seed 的完整结果
+
+> 2026-11-29 从 VM 已完成产物核验并汇总；本次没有重新训练或重新推理。
+
+## 状态与方法
+
+新条件 `strat-within-swapsize` 的 seed 0/1/2 均已完成 500 步训练及完整 val/test/OOD 评测。核验了 9 组评测的完成标记、配置/指标/原始预测 SHA256、adapter 身份及冻结数据哈希，并由保存的逐条预测重新计算指标。
+
+新 confidence 为 `(max(p_XY) + max(p_YX)) / 2`，每次 max 覆盖 FIRST/SECOND/TIE，使用 T=1 restricted probabilities。从同一 8,000-pair 池（含 teacher ties）按 confidence 五分位 × 长度差三分位匹配 SwapFilter 的分层数量，保留 4,717 pairs、原 hard 标签和两个顺序。其他训练设置为 effective batch 32、micro batch 2、LR 1e-4、LoRA、500 步。
+
+这是看过原实验结果后添加的探索性对照，不替换原分层对照或 H2 confidence 定义。旧 seed 2 日志报告保留为历史快照；本报告使用已核验的原始评测产物。
+
+## 三 seed 均值 ± seed SD
+
+数值为比例；SD 为三个训练 seed 的样本标准差。A 越高越好；|B_pos|、F_flip 越低越好。Coverage 指两个顺序均输出有效非 tie 判断的 pair 比例。
+
+### val
+
+| 条件 | A | B_pos | F_flip | Coverage |
+|---|---:|---:|---:|---:|
+| strat-within-swapsize | 0.62709 ± 0.00573 | 0.24039 ± 0.01631 | 0.34815 ± 0.00439 | 0.97426 ± 0.00645 |
+| swapfilter | 0.66313 ± 0.00414 | 0.05014 ± 0.03283 | 0.13811 ± 0.00675 | 1.00000 ± 0.00000 |
+| rand-swapsize | 0.62745 ± 0.00372 | 0.21173 ± 0.02095 | 0.35573 ± 0.01196 | 0.96914 ± 0.00913 |
+| strat-swapsize | 0.65549 ± 0.00373 | 0.06188 ± 0.04836 | 0.15448 ± 0.01556 | 0.97796 ± 0.01025 |
+
+### test
+
+| 条件 | A | B_pos | F_flip | Coverage |
+|---|---:|---:|---:|---:|
+| strat-within-swapsize | 0.60940 ± 0.00579 | 0.25605 ± 0.01788 | 0.36102 ± 0.00514 | 0.97645 ± 0.00355 |
+| swapfilter | 0.64160 ± 0.00270 | 0.04552 ± 0.02990 | 0.14167 ± 0.00407 | 1.00000 ± 0.00000 |
+| rand-swapsize | 0.60770 ± 0.00233 | 0.22994 ± 0.01837 | 0.36722 ± 0.01687 | 0.97272 ± 0.01067 |
+| strat-swapsize | 0.63651 ± 0.00411 | 0.06203 ± 0.04291 | 0.16527 ± 0.01518 | 0.97783 ± 0.01306 |
+
+### ood
+
+| 条件 | A | B_pos | F_flip | Coverage |
+|---|---:|---:|---:|---:|
+| strat-within-swapsize | 0.74594 ± 0.00507 | 0.17656 ± 0.02602 | 0.26409 ± 0.01366 | 0.94872 ± 0.00997 |
+| swapfilter | 0.78084 ± 0.00532 | 0.08352 ± 0.01816 | 0.15458 ± 0.00353 | 1.00000 ± 0.00000 |
+| rand-swapsize | 0.74621 ± 0.00845 | 0.14066 ± 0.01786 | 0.24862 ± 0.01650 | 0.93810 ± 0.02371 |
+| strat-swapsize | 0.77435 ± 0.00406 | 0.06245 ± 0.04130 | 0.15910 ± 0.01163 | 0.96190 ± 0.01365 |
+
+## SwapFilter − 新 confidence 对照：配对比较
+
+2,000 次按 prompt 聚类的配对 bootstrap，随机种子 42。同一次抽样用于所有方法及训练 seed，再对三个固定 seed 的指标等权平均。区间反映测试 prompt 抽样误差，不涵盖重新训练的 seed 不确定性；未做多重比较校正。
+
+| Split | ΔA [95% CI] | ΔB_pos [95% CI] | ΔF_flip [95% CI] | Coverage 差 | Matched |
+|---|---:|---:|---:|---:|---|
+| val | +0.03604 [+0.02779, +0.04417] | -0.19025 [-0.20827, -0.17231] | -0.21003 [-0.22463, -0.19532] | +0.02574 | True |
+| test | +0.03220 [+0.02648, +0.03792] | -0.21053 [-0.22332, -0.19748] | -0.21935 [-0.22967, -0.20902] | +0.02355 | True |
+| ood | +0.03490 [+0.01812, +0.05278] | -0.09304 [-0.13895, -0.04532] | -0.10951 [-0.14348, -0.07569] | +0.05128 | False |
+
+Matched 使用原规则：90% 配对 ΔA 区间下界 > −0.02，且绝对 coverage 差 ≤ 0.03。此处参考组是新 confidence 对照，不是 Teacher；不能据此宣布通过对 Teacher 的 frontier 判定。
+
+## 主要观察
+
+Test 三 seed 均值：新 confidence 对照 A=60.94%、B_pos=0.25605、F_flip=36.10%；SwapFilter 为 64.16%、0.04552、14.17%。相对新对照，SwapFilter 的 A 增加 3.22 个百分点、B_pos 降低 21.05 个百分点、F_flip 降低 21.93 个百分点；上述配对 95% 区间均不跨零。三个 seed 分别比较时，SwapFilter 都有更高 A、更低 B_pos 和 F_flip。
+
+新 confidence 对照在 A 和 F_flip 上接近随机同规模对照，未复现旧分层对照的大幅改善。这与旧 confidence 包含顺序一致性信息的担忧一致，但不是对唯一因果机制的证明。
+
+相对新 confidence 对照，SwapFilter 在 Val/Test 满足原 matched-agreement 规则；OOD 虽然指标改善，但 coverage 差为 5.13 个百分点，未通过 3 点阈值。该判定仅针对新对照，不改变 JS 报告中对 Teacher 的 frontier 判定。
+
+## 解释边界
+
+新 confidence 只衡量单次预测确定程度，不保证完全控制真实难度。标签正确性、tie 比例和内容构成仍可能不同；不能将差异全部归因于顺序一致性本身。
+
+## 文件与复现
+
+- [逐 seed 指标 CSV](e3_within_confidence_three_seed_summary.csv)
+- [均值、SD、配对区间及逐 seed 指标 JSON](e3_within_confidence_three_seed_summary.json)
+- [VM 产物核验清单](e3_within_confidence_verification.json)
+- [核验与分析代码](../experiments/xf-e3-within-results/)
+- [历史 seed 2 日志快照](e3_within_confidence_seed2.md)
+
+原始/精简逐条预测、训练数据和模型权重不提交 GitHub。分析输入保存在本地 ignored 目录 `runs/e3_within_verified_20261129/`，原始产物保留在 VM 的 `runs/e3/`。
+
+在仓库根目录运行 `PYTHONPATH=src .venv/bin/python experiments/xf-e3-within-results/analyze.py` 可从本地精简预测重新计算全部汇总与区间。

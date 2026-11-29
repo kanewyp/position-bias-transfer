@@ -2,6 +2,8 @@
 
 > 探索性结果；实验记录日期 2026-11-25，报告整理日期 2026-11-29。
 
+> 后续更新：[三个 seed 的已核验完整结果](e3_within_confidence_three_seed.md)。本文件保留原 seed 2 日志快照及当时的验证限制。
+
 ## 状态与来源
 
 新条件为 `strat-within-swapsize`，实现位于 `xf/e3-within-confidence` 分支，代码提交 `5e19db6`。
