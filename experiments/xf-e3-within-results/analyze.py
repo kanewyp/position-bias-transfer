@@ -105,11 +105,23 @@ def main():
                 coverage_pass=bool(abs(effect[3]) <= .03))
             comparisons['matched'] = comparisons['agreement_pass'] and comparisons['coverage_pass']
             contrasts.append(comparisons)
+    ood_runs = []
+    for seed in range(3):
+        directory = root / 'strat-within-swapsize' / f's{seed}' / 'ood'
+        cfg = json.loads((directory / 'config.json').read_text())
+        marker = json.loads((directory / 'complete.json').read_text())
+        assert hashlib.sha256((directory / 'config.json').read_bytes()).hexdigest() == marker['outputs']['config.json']
+        assert cfg['n_pairs'] == 910 and cfg['backend'] == 'vllm'
+        point = next(r for r in per_seed if r['condition']=='strat-within-swapsize' and r['seed']==seed and r['split']=='ood')
+        ood_runs.append(dict(seed=seed, n_pairs=cfg['n_pairs'], n_presentations=2*cfg['n_pairs'],
+            backend=cfg['backend'], gpu=cfg['gpu'], seconds=cfg['seconds'],
+            A=point['A'], B_pos=point['B_pos'], F_flip=point['F_flip'], invalid_rate=point['invalid_rate'],
+            completion_hashes_verified=records['strat-within-swapsize',seed,'ood']['complete_hashes_verified']))
     result = dict(n_boot=args.n_boot, bootstrap_seed=42,
         uncertainty='Paired prompt-cluster bootstrap; equal averages over fixed seeds 0/1/2. CIs reflect prompt sampling, not new training-seed uncertainty. Per-comparison intervals; no multiplicity adjustment.',
         manifest_sha256=hashlib.sha256((root/'manifest.json').read_bytes()).hexdigest(),
         new_evaluation_units_hash_verified=sum(r['condition']=='strat-within-swapsize' and r['complete_hashes_verified'] for r in manifest),
-        summaries=summaries, contrasts=contrasts, per_seed=per_seed)
+        summaries=summaries, contrasts=contrasts, per_seed=per_seed, ood_evaluation_runs=ood_runs)
     out = Path('reports/e3_within_confidence_three_seed_summary.json')
     out.write_text(json.dumps(result, indent=2, allow_nan=False)+'\n')
     with out.with_suffix('.csv').open('w', newline='') as f:
@@ -131,7 +143,14 @@ def main():
             if row['split'] == split:
                 cells = ' | '.join(f"{row['mean'][k]:.5f} ± {row['seed_sd'][k]:.5f}" for k in KEYS[:4])
                 lines.append(f"| {row['condition']} | {cells} |")
-    lines += ['', '## SwapFilter − 新 confidence 对照：配对比较', '',
+    lines += ['', '## OOD 实际推理完成记录', '',
+        '这里评测的是用新 confidence 选样后训练出的学生模型，不是按 confidence 给 OOD 题目重新分组。三个 adapter 均已通过 vLLM 在 NVIDIA L4 上完成 MT-Bench 的 910 pairs × 两个顺序；每个 seed 为 1,820 次判断，无效输出率均为 0。', '',
+        '| Seed | Pairs | 判断数 | 推理时间（秒） | A | B_pos | F_flip | 无效输出率 | 完成哈希核验 |',
+        '|---|---:|---:|---:|---:|---:|---:|---:|---|']
+    for row in ood_runs:
+        lines.append(f"| {row['seed']} | {row['n_pairs']} | {row['n_presentations']} | {row['seconds']:.2f} | {row['A']:.5f} | {row['B_pos']:.5f} | {row['F_flip']:.5f} | {row['invalid_rate']:.5f} | {row['completion_hashes_verified']} |")
+    lines += ['', 'OOD 三 seed 均值：新 confidence 对照 A=74.59%、B_pos=0.17656、F_flip=26.41%；SwapFilter 为 78.08%、0.08352、15.46%。SwapFilter 的改善方向延伸到 OOD，但 coverage 差超过预设阈值，不能宣称在 OOD 上通过严格的 matched-agreement 判定。', '',
+        '## SwapFilter − 新 confidence 对照：配对比较', '',
         f'{args.n_boot:,} 次按 prompt 聚类的配对 bootstrap，随机种子 42。同一次抽样用于所有方法及训练 seed，再对三个固定 seed 的指标等权平均。区间反映测试 prompt 抽样误差，不涵盖重新训练的 seed 不确定性；未做多重比较校正。', '',
         '| Split | ΔA [95% CI] | ΔB_pos [95% CI] | ΔF_flip [95% CI] | Coverage 差 | Matched |',
         '|---|---:|---:|---:|---:|---|']

@@ -1374,5 +1374,46 @@
       "decisive_pair_coverage": 0.9461538461538461,
       "n_pairs": 910.0
     }
+  ],
+  "ood_evaluation_runs": [
+    {
+      "seed": 0,
+      "n_pairs": 910,
+      "n_presentations": 1820,
+      "backend": "vllm",
+      "gpu": "NVIDIA L4",
+      "seconds": 45.15215564800019,
+      "A": 0.7418831168831169,
+      "B_pos": 0.20054945054945056,
+      "F_flip": 0.27958236658932717,
+      "invalid_rate": 0.0,
+      "completion_hashes_verified": true
+    },
+    {
+      "seed": 1,
+      "n_pairs": 910,
+      "n_presentations": 1820,
+      "backend": "vllm",
+      "gpu": "NVIDIA L4",
+      "seconds": 45.23674183000003,
+      "A": 0.7443181818181818,
+      "B_pos": 0.18021978021978022,
+      "F_flip": 0.2588774341351661,
+      "invalid_rate": 0.0,
+      "completion_hashes_verified": true
+    },
+    {
+      "seed": 2,
+      "n_pairs": 910,
+      "n_presentations": 1820,
+      "backend": "vllm",
+      "gpu": "NVIDIA L4",
+      "seconds": 45.10024974499902,
+      "A": 0.7516233766233766,
+      "B_pos": 0.1489010989010989,
+      "F_flip": 0.25380116959064325,
+      "invalid_rate": 0.0,
+      "completion_hashes_verified": true
+    }
   ]
 }

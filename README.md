@@ -6,6 +6,21 @@ student transmits, amplifies or attenuates **position bias**, and whether a bias
 (swap-consistency filtering) places the student below its teacher on a capability-vs-bias frontier
 at matched human agreement.
 
+## E3 within-confidence results (2026-11-29)
+
+All three `strat-within-swapsize` seeds completed training and actual vLLM evaluation
+on Val, Test and MT-Bench OOD. Start with the [complete results and conclusions](reports/e3_within_confidence_three_seed.md),
+including the OOD completion records, seed means/SDs and paired comparisons with SwapFilter.
+The analysis is exploratory; Val/Test match the new control under the frozen rule,
+while OOD fails the coverage condition. This does not establish a matched frontier against Teacher.
+
+- [Per-seed metrics CSV](reports/e3_within_confidence_three_seed_summary.csv)
+- [Full aggregate metrics and paired intervals JSON](reports/e3_within_confidence_three_seed_summary.json)
+- [Verification manifest](reports/e3_within_confidence_verification.json)
+- [Selection diagnostics and historical seed-2 snapshot](reports/e3_within_confidence_seed2.md)
+- [Collection and analysis code](experiments/xf-e3-within-results/README.md)
+- [Training/evaluation instructions and confidence definition](experiments/xf-e3-pipeline/RUN_E3.md)
+
 ## Start here (10 minutes)
 ```bash
 uv sync --extra dev --extra ml     # laptop (CPU torch is fine)
