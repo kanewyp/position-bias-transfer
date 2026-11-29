@@ -7,7 +7,7 @@ the project report. One file per experiment; each was added on its own branch (`
 | File | Experiment | Answers | Status | Headline |
 |---|---|---|---|---|
 | [E1.md](E1.md) | Bias decomposition: Base / Gold / Text / Teacher | descriptive | **final** | The student inherits all of the teacher's position bias and amplifies it in distribution (T = +0.074; moderate evidence; not seen OOD) |
-| E2.md | Label-corruption dose–response (directional vs noise) | H1 | pending (`final/e2`) | |
+| [E2.md](E2.md) | Label-corruption dose–response (directional vs noise) | H1 | **final** | H1 supported: directional label bias is amplified about 2× (E_pos > 0 at every dose; slope +1.09); greedy B_pos saturates from q = 50%, but the log-odds position component keeps rising while content ranking is preserved |
 | E3.md | Distillation recipes: Text, Soft(T), SwapFilter, controls | H2, H3 | pending (`final/e3`) | |
 | E4.md | Throughput and cost | practicality | pending (`final/e4`) | |
 | E5.md | MT-Bench (OOD) replication | robustness | pending (`final/e5`) | |
