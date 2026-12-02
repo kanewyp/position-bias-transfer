@@ -291,7 +291,7 @@ def _render_supplement(result: dict, supplement: dict, split: str = SPLIT) -> st
         "", "## Paired contrasts", "",
         "Intervals are 95% bootstrap CIs over the evaluation sample only (no seed noise) unless "
         "labeled 90%. Coverage is a point difference. Against the Teacher, the A½ column adds the "
-        "90% CI and the matched-agreement verdict (final_report/METRICS.md section 8).",
+        "90% CI and the matched-agreement verdict (writeup/METRICS.md section 8).",
         "",
         row(["Contrast", "B_pos", "A", "A½", "F_flip", "Coverage"]),
         row(["---", "---:", "---:", "---:", "---:", "---:"]),

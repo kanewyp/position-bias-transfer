@@ -158,7 +158,7 @@ def main():
             lo, hi = row['delta_A_half_ci90']
             cells = ' | '.join(f"{row['delta'][k]:+.5f} [{row['ci95'][k][0]:+.5f}, {row['ci95'][k][1]:+.5f}]" for k in ('B_pos','F_flip'))
             lines.append(f"| {row['split']} | {row['delta']['A_half']:+.5f} [{lo:+.5f}, {hi:+.5f}] | {cells} | {row['delta']['coverage']:+.5f} | {row['verdict']} |")
-    lines += ['', '判定使用 matched-agreement 规则（final_report/METRICS.md §8）：A½ 中 TIE 计 ½；90% 配对 ΔA½ 区间下界 > −0.02 且 SwapFilter 的 coverage 不低于参照组 0.03 以上为 matched，区间上界 < −0.02 为 inferior，其余为 inconclusive。参照组是新 confidence 对照，不是 Teacher。', '',
+    lines += ['', '判定使用 matched-agreement 规则（writeup/METRICS.md §8）：A½ 中 TIE 计 ½；90% 配对 ΔA½ 区间下界 > −0.02 且 SwapFilter 的 coverage 不低于参照组 0.03 以上为 matched，区间上界 < −0.02 为 inferior，其余为 inconclusive。参照组是新 confidence 对照，不是 Teacher。', '',
         '## 主要观察', '',
         'Test 三 seed 均值：新 confidence 对照 A=60.94%、B_pos=0.25605、F_flip=36.10%；SwapFilter 为 64.16%、0.04552、14.17%。相对新对照，SwapFilter 的 A 增加 3.22 个百分点、B_pos 降低 21.05 个百分点、F_flip 降低 21.93 个百分点；上述配对 95% 区间均不跨零。三个 seed 分别比较时，SwapFilter 都有更高 A、更低 B_pos 和 F_flip。', '',
         '新 confidence 对照在 A 和 F_flip 上接近随机同规模对照，未复现旧分层对照的大幅改善。这与旧 confidence 包含顺序一致性信息的担忧一致，但不是对唯一因果机制的证明。', '',

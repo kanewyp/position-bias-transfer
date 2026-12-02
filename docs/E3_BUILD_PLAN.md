@@ -76,7 +76,7 @@ contract first. Keep a single owner for changes to the training entry point.
   validation agreement is available for the Soft fallback.
   *Status:* local with val/test/OOD. Base val A (greedy) = 0.554, so the §10.7
   fallback triggers if every T has seed-averaged val A < 0.504.
-- [x] **Matched-agreement rule** (final_report/METRICS.md §8): agreement A½ (TIE = ½);
+- [x] **Matched-agreement rule** (writeup/METRICS.md §8): agreement A½ (TIE = ½);
   matched if the 90% paired CI of ΔA½ lies above −0.02 and the treated model's coverage is at
   most 0.03 below the reference's; inferior if the CI lies below −0.02; otherwise inconclusive.
   Implemented as `posbias.metrics.matched_agreement`; applied in

@@ -61,7 +61,7 @@
 | test | +0.02522 [+0.02032, +0.02989] | -0.21053 [-0.22332, -0.19748] | -0.21935 [-0.22967, -0.20902] | +0.02355 | matched |
 | ood | +0.02652 [+0.01400, +0.03977] | -0.09304 [-0.13895, -0.04532] | -0.10951 [-0.14348, -0.07569] | +0.05128 | matched |
 
-判定使用 matched-agreement 规则（final_report/METRICS.md §8）：A½ 中 TIE 计 ½；90% 配对 ΔA½ 区间下界 > −0.02 且 SwapFilter 的 coverage 不低于参照组 0.03 以上为 matched，区间上界 < −0.02 为 inferior，其余为 inconclusive。参照组是新 confidence 对照，不是 Teacher。
+判定使用 matched-agreement 规则（writeup/METRICS.md §8）：A½ 中 TIE 计 ½；90% 配对 ΔA½ 区间下界 > −0.02 且 SwapFilter 的 coverage 不低于参照组 0.03 以上为 matched，区间上界 < −0.02 为 inferior，其余为 inconclusive。参照组是新 confidence 对照，不是 Teacher。
 
 ## 主要观察
 

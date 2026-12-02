@@ -137,7 +137,7 @@ about every 30 minutes). If there is no checkpoint yet, inspect/archive the
 partial run before retrying; the entry deliberately refuses to overwrite it.
 Do not change inputs, code, settings or package environment mid-run.
 
-Matched agreement follows final_report/METRICS.md §8. `--splits val` can defer test/OOD; rerun
+Matched agreement follows writeup/METRICS.md §8. `--splits val` can defer test/OOD; rerun
 with the full split list later and verified training/val outputs will be skipped.
 Temperature selection uses three-seed validation A only, never test or OOD.
 

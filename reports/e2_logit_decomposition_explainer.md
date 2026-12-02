@@ -1,6 +1,6 @@
 # E2 解读：dir / noise 的设计，以及 log-odds 分解（Fix 1）
 
-> **状态：最终数字（2026-11-29），探索性分析。** 完整的 E2 结论见 [`final_report/E2.md`](../final_report/E2.md)。
+> **状态：最终数字（2026-11-29），探索性分析。** 完整的 E2 结论见 [`writeup/E2.md`](../writeup/E2.md)。
 > - 分解是看过 E2 结果之后才加的次要分析（docs/decisions.md 2026-11-28）。E2 的主结论仍然是 B_pos 和 E_pos，见 [`reports/e2.md`](e2.md)。
 > - 下文数字来自 Arena test，每个条件都是 6 个 seed（s0–s5）的平均，来源是 `reports/logit_decomposition_test.json`。
 > - 下文 CI 只反映测试样本的抽样误差，不包括 seed 之间的差异。

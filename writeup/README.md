@@ -1,12 +1,14 @@
-# Final report material
+# writeup — results and writing materials
 
-Checked conclusions for every experiment and everything needed to write the project report: one
-file per experiment, all with the same nine sections (purpose, hypothesis and decision rule,
-design, results, interpretation, robustness, conclusion, limitations, sources), plus one metric
-reference.
+Everything needed to write the final report and the presentation: checked conclusions for every
+experiment (one file each, all with the same nine sections: purpose, hypothesis and decision rule,
+design, results, interpretation, robustness, conclusion, limitations, sources), one metric
+reference, and two writing guides that map the course requirements onto these files.
 
 | File | Content | Headline |
 |---|---|---|
+| [REPORT_GUIDE.md](REPORT_GUIDE.md) | Section-by-section plan for the final report (in Chinese) | which file and section feeds each part of the NeurIPS-format report, the page budget, and what is still missing |
+| [PRESENTATION_GUIDE.md](PRESENTATION_GUIDE.md) | Slide-by-slide plan for the presentation (in Chinese) | 12 slides in 10 minutes, speakers, figures and a Q&A preparation sheet |
 | [METRICS.md](METRICS.md) | Definitions of B_pos, F_flip, A / A½, coverage, T and the matched-agreement rule | how each metric isolates what it measures, and how the metrics cover each other's blind spots |
 | [E1.md](E1.md) | Bias decomposition: Base / Gold / Text / Teacher | the student inherits all of the teacher's position bias and amplifies it in distribution (T = +0.074, moderate evidence) |
 | [E2.md](E2.md) | Label-corruption dose–response (H1) | directional label bias causes student bias, ≈2× at low dose; matched noise does not |
@@ -88,6 +90,8 @@ content preference exactly (METRICS §2).
   verdict-only distillation. Human votes are a noisy reference.
 
 ## Material for writing the report
+
+Detailed plans: [REPORT_GUIDE.md](REPORT_GUIDE.md) (report) and [PRESENTATION_GUIDE.md](PRESENTATION_GUIDE.md) (slides).
 
 **Tables.**
 - E1 §4 (four-judge decomposition) and §6 (T and robustness).

@@ -35,5 +35,5 @@ sample SD describes the three observed seeds. Intervals measure prompt-sampling
 uncertainty and are unadjusted for multiple comparisons. Sufficient statistics are
 derived from canonical `posbias.metrics` and checked against its full-data output.
 Matched agreement uses `posbias.metrics.matched_agreement` (A½, 90% CI, one-sided coverage;
-final_report/METRICS.md section 8),
+writeup/METRICS.md section 8),
 with the named control as reference, rather than Teacher.

@@ -88,7 +88,7 @@ def metrics_from_pairs(t: pd.DataFrame) -> dict[str, float]:
 
 
 def matched_agreement(lo90: float, hi90: float, coverage_gap) -> str:
-    """Matched-agreement verdict for treated a vs reference b (final_report/METRICS.md section 8).
+    """Matched-agreement verdict for treated a vs reference b (writeup/METRICS.md section 8).
 
     lo90, hi90: two-sided 90% paired CI of A_half(a) - A_half(b); coverage_gap: coverage(a) -
     coverage(b), exact as a Fraction where available. Returns matched | inferior | inconclusive |

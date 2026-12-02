@@ -297,7 +297,7 @@ with cut points fixed on validation before any training, is "low confidence".
 - **E2:** E_pos(q) per q, plus the slope of student B_pos against training-label B_pos. A positive slope whose CI excludes 0 supports H1.
 - **E1 transmission (abstract):** compare **Text − Gold** with the **Teacher's B_pos**: about the same means
   transmitted, larger means amplified, smaller means attenuated, each judged with a paired CI.
-- **Matched agreement (final_report/METRICS.md §8):** agreement is scored as A½ (a TIE
+- **Matched agreement (writeup/METRICS.md §8):** agreement is scored as A½ (a TIE
   verdict counts ½). Recipe a is matched to b if the lower end of the 90% paired CI of (A½_a − A½_b) is
   above −0.02 **and** a's decisive-pair coverage is at most 3 points below b's; inferior if the upper end
   is below −0.02, otherwise inconclusive. Tie-dodging therefore can't buy "low bias".

@@ -2,7 +2,7 @@
 
 Source of truth: the project abstract. Tags: **(abstract)** = stated in the abstract;
 **(staff)** = added to answer the course staff's comments; **(impl)** = implementation choice the
-abstract leaves open. Full rules: BUILD_GUIDE.md §3; metric definitions: final_report/METRICS.md.
+abstract leaves open. Full rules: BUILD_GUIDE.md §3; metric definitions: writeup/METRICS.md.
 
 ## Frozen definitions (change only with team agreement + a log line)
 - **Models (abstract):** teacher Qwen2.5-7B-Instruct, frozen, served with vLLM; student
