@@ -1,11 +1,18 @@
 import math
+from fractions import Fraction
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from posbias.core import ORDERS, Slot, to_slot
-from posbias.metrics import bootstrap_ci, compute_metrics, logit_decomposition, logit_table
+from posbias.metrics import (
+    bootstrap_ci,
+    compute_metrics,
+    logit_decomposition,
+    logit_table,
+    matched_agreement,
+)
 
 
 def _pres(judge, n=400, seed=0):
@@ -153,3 +160,35 @@ def test_logit_table_needs_both_orders():
         logit_table(_logit_pres(0.0, 1.0, n=3).iloc[:-1])
     with pytest.raises(ValueError):
         logit_table(_logit_pres(0.0, 1.0, n=0))
+
+
+A_HALF = {"perfect": 1, "always_first": 0.5, "always_second": 0.5, "always_wrong": 0,
+          "always_tie": 0.5, "always_invalid": 0}
+
+
+@pytest.mark.parametrize("name", A_HALF)
+def test_a_half_scores_ties_as_half(name):
+    assert compute_metrics(_pres(JUDGES[name][0]))["A_half"] == pytest.approx(A_HALF[name])
+
+
+def test_a_half_equals_a_plus_half_tie_rate_on_decisive_labels():
+    m = compute_metrics(_pres(lambda h, o: Slot.TIE if o == ORDERS[0] else to_slot(h, o)))
+    assert m["A"] == pytest.approx(0.5)
+    assert m["A_half"] == pytest.approx(m["A"] + 0.5 * m["tie_rate"])
+
+
+@pytest.mark.parametrize(
+    "lo, hi, gap, want",
+    [
+        (0.0, 0.05, 0.0, "matched"),
+        (np.nextafter(-0.02, 0), 0.0, 0.5, "matched"),  # more decisive is allowed
+        (-0.02, 0.0, 0.0, "inconclusive"),  # strict lower bound
+        (-0.05, -0.021, 0.0, "inferior"),
+        (-0.05, -0.02, 0.0, "inconclusive"),
+        (0.0, 0.05, Fraction(-3, 100), "matched"),  # inclusive coverage tolerance
+        (0.0, 0.05, Fraction(-31, 1000), "abstains_more"),
+        (float("nan"), 0.0, 0.0, "undefined"),
+    ],
+)
+def test_matched_agreement_rule(lo, hi, gap, want):
+    assert matched_agreement(lo, hi, gap) == want

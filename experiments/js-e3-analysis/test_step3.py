@@ -103,7 +103,7 @@ class Step3Tests(unittest.TestCase):
 
     def test_paired_prompt_bootstrap_shares_draws_across_bins_and_seeds(self):
         bins, rows = self.synthetic_confidence([0, 0, 1, 1])
-        self.assertEqual(len(bins), 42)
+        self.assertEqual(len(bins), 48)
         bias, agreement = rows
         self.assertEqual((bias["low_effect"], bias["high_effect"]), (1, -1))
         self.assertEqual((bias["interaction"], bias["ci95_low"], bias["ci95_high"]), (2, 2, 2))
@@ -124,7 +124,7 @@ class Step3Tests(unittest.TestCase):
         points = {key: {**dict.fromkeys(analysis.PAIRED_FIELDS, "0.1"), "status": "ok"}}
         rows = list(analysis.h3_rows(points))
         available = [r for r in rows if r["status"] == "complete"]
-        self.assertEqual(len(rows), 45)
+        self.assertEqual(len(rows), 54)
         self.assertEqual(len(available), 1)
         self.assertEqual(available[0]["difference_s2"], "0.1")
         missing = next(r for r in rows if r["right"] == "strat-swapsize")
@@ -141,7 +141,7 @@ class Step3Tests(unittest.TestCase):
                 writer.writerows(entries)
             selected, bins, interactions, h3 = analysis.run(path, path, path / "absent.json", 100, 0)
             self.assertEqual(selected, 4)
-            self.assertEqual(len(h3), 45)
+            self.assertEqual(len(h3), 54)
             self.assertTrue(all(r["status"] == "blocked" for r in bins + interactions))
             self.assertIn(analysis.CONF_URI, interactions[0]["issue"])
             self.assertTrue((path / "step3_summary.md").is_file())

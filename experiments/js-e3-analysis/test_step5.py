@@ -19,7 +19,7 @@ class Step5Tests(unittest.TestCase):
 
     def test_saved_statistics_and_table_dimensions(self):
         self.assertEqual(report.validate(self.data), "4")
-        self.assertEqual([len(x) for x in report.tables(self.data)], [8, 36, 45, 21, 84])
+        self.assertEqual([len(x) for x in report.tables(self.data)], [8, 36, 54, 21, 63])
 
     def test_single_teacher_has_no_sample_sd(self):
         teacher = next(r for r in report.tables(self.data)[0] if r["condition"] == "teacher")
@@ -34,23 +34,30 @@ class Step5Tests(unittest.TestCase):
             rows["val", f"soft-t{temp}", "A"]["mean"] = ".75"
         self.assertEqual(report.val_selection(rows), "1")
 
-    def test_frozen_matching_and_explicit_post_hoc_labels(self):
-        _, _, _, primary, sensitivity = report.tables(self.data)
-        self.assertTrue(all(r["match_status"] == "not_matched"
-                            and r["formal_frontier_improvement"] == "False" for r in primary))
-        self.assertEqual({r["scope"] for r in sensitivity}, {"POST-HOC"})
-        self.assertTrue(all(not r["formal_frontier_improvement"] for r in sensitivity))
-        altered = dict(primary[0], formal_frontier_improvement="True")
-        with self.assertRaisesRegex(ValueError, "Invalid formal frontier"):
-            report.verify_match(altered, "FROZEN")
+    def test_matched_agreement_verdicts_and_scopes(self):
+        _, _, _, primary, robustness = report.tables(self.data)
+        verdict = {(r["split"], r["recipe"]): r for r in primary}
+        for split in ("val", "test"):
+            for recipe in ("swapfilter", "strat-swapsize"):
+                self.assertEqual(verdict[split, recipe]["match_status"], "matched")
+                self.assertEqual(verdict[split, recipe]["frontier_improvement"], "True")
+        self.assertEqual(verdict["test", "text"]["match_status"], "inferior")
+        self.assertFalse(any(r["frontier_improvement"] == "True" for r in primary if r["split"] == "ood"))
+        self.assertEqual({r["scope"] for r in robustness}, {"ROBUSTNESS"})
+        self.assertTrue(all(not r["frontier_improvement"] for r in robustness))
+        altered = dict(primary[0], frontier_improvement="True")
+        with self.assertRaisesRegex(ValueError, "Invalid frontier"):
+            report.verify_match(altered, "PRIMARY")
+        for split in report.SPLITS:
+            self.assertEqual([v[-1] for v in report.h3_verdicts(self.data, split)], ["matched"] * 3)
 
     def test_uncertainty_labels_and_units(self):
         tables = report.table_markdown(report.tables(self.data), "4")
         self.assertIn("sample SD", tables[0][1])
         self.assertIn("Rates are fractions", tables[0][1])
         self.assertIn("paired 95% prompt-bootstrap CIs", tables[2][1])
-        self.assertIn("5th percentile", tables[3][1])
-        self.assertIn("POST-HOC", tables[4][0])
+        self.assertIn("5th–95th percentile", tables[3][1])
+        self.assertIn("Robustness", tables[4][0])
         self.assertIn("percentage points", (report.OUTPUT / "step5_validation.md").read_text())
 
     def test_rejects_missing_and_inconsistent_sources(self):

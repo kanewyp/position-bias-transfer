@@ -1,37 +1,45 @@
-# E3 Step 4 — frozen match and post-hoc sensitivities
+# E3 Step 4 — matched agreement with the Teacher and robustness checks
 
 Run from the repository root with the existing Step 1 cache and inventory.
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 .venv/bin/python experiments/js-e3-analysis/test_step4.py
+PYTHONPATH=src .venv/bin/python -m pytest experiments/js-e3-analysis/test_step4.py
 # First generation, when none of the four Step 4 outputs exists
-PYTHONDONTWRITEBYTECODE=1 .venv/bin/python experiments/js-e3-analysis/step4_sensitivity.py --n-boot 2000 --seed 0
+PYTHONPATH=src .venv/bin/python experiments/js-e3-analysis/step4_sensitivity.py --n-boot 2000 --seed 0
 # Recompute and verify the existing files byte for byte
-PYTHONDONTWRITEBYTECODE=1 .venv/bin/python experiments/js-e3-analysis/step4_sensitivity.py --n-boot 2000 --seed 0 --check
+PYTHONPATH=src .venv/bin/python experiments/js-e3-analysis/step4_sensitivity.py --n-boot 2000 --seed 0 --check
 ```
 
-The script reads cached artifact generations recorded by Step 1 and uses the Step 2 checks for exact pair, prompt, and human-label alignment, cached E3 SHA-256, and agreement with saved greedy metrics. Missing cache entries are reported as blockers. The analysis uses local data only. The CLI creates new outputs exclusively or verifies existing outputs in memory with `--check`.
+The script reads cached artifact generations recorded by Step 1 and uses the Step 2 checks for exact pair, prompt, and human-label alignment, cached E3 SHA-256, and agreement with saved greedy metrics. Missing cache entries are reported as blockers. The analysis uses local data only.
 
-## Frozen primary match
+## Matched agreement (primary)
 
-Each recipe and the E1 Text reference use three student seeds, with one Teacher reference. Each split is separate. Compute seed-level greedy metrics, then average the three student metrics with equal weights. Absolute bias is the mean of the absolute bias within each seed. Teacher is evaluated once per prompt resample. As a companion to the seed-mean result, the tables show individual seed comparisons on the same draws. The seed-mean row includes sample SDs (`ddof=1`).
+Each recipe and the E1 Text reference use three student seeds, with one Teacher reference. Each split is separate. Seed-level greedy metrics are averaged with equal weights; absolute bias is the mean of per-seed absolute biases. Individual seed comparisons on the same draws are kept for inspection.
 
-Each bootstrap draw samples whole prompt clusters with replacement and applies their multiplicities to every aligned recipe and Teacher. The lower endpoint of the two-sided 90% Agreement interval is the 5th percentile of student minus Teacher. Agreement passes strictly above −0.02. Coverage passes for an absolute gap at most 0.03, including the exact boundary. Coverage is computed from decisive-pair counts. A formal improvement also requires the upper endpoint of the paired 95% interval for student minus Teacher absolute bias to be below zero. A recipe that fails matching is ineligible even if its descriptive bias is lower. The 95% columns on those rows are diagnostics.
+Each bootstrap draw samples whole prompt clusters with replacement and applies their multiplicities to every aligned recipe and the Teacher. Agreement is A½ (a TIE verdict scores ½). The verdict comes from `posbias.metrics.matched_agreement` on the two-sided 90% interval of student minus Teacher ΔA½ and the exact decisive-coverage gap:
 
-## Post-hoc variants
+| Verdict | Condition |
+| --- | --- |
+| `matched` | 5th percentile > −0.02 and student coverage ≥ Teacher coverage − 0.03 |
+| `inferior` | 95th percentile < −0.02 |
+| `inconclusive` | otherwise |
+| `abstains_more` | student coverage < Teacher coverage − 0.03 |
 
-1. **One-sided coverage** keeps greedy predictions and all frozen-sample results. It changes only the coverage criterion to student minus Teacher ≥ −0.03. The original paired draws and intervals apply because the data and statistics are identical.
-2. **Teacher forced A/B** applies argmax to the two cached log-probabilities within each presentation, with exact ties assigned to A by first argmax. Student predictions stay greedy. Teacher and paired intervals are recomputed on the full sample. The CSV reports the exact tie count. The tie convention is an analysis choice for this variant.
-3. **Teacher-decisive subset** uses the original greedy Teacher to retain pairs with FIRST or SECOND in both orders. All students and Teacher use the identical subset. Prompt clusters are rebuilt within that restricted sample and resampled for new paired intervals.
-4. **B_cond** uses `(#FIRST − #SECOND) / (#FIRST + #SECOND)` over decisive presentations within the same valid pairs as primary B_pos. If either order is INVALID, the entire pair is excluded. TIE contributes to neither count. A zero denominator is undefined. Agreement and coverage retain the primary definitions; signed and absolute conditional-bias intervals are newly computed. The bias columns for this variant are named `B_cond` and `abs_B_cond`.
+A frontier improvement ("below the Teacher") additionally requires the paired 95% interval of student minus Teacher absolute bias to lie below zero.
 
-Changed predictions or subsets receive fresh paired intervals. Percentile intervals are blank with explicit statuses if the point estimate or any replicate is undefined. Confidence intervals represent prompt-sampling uncertainty conditional on the trained runs. Seed SD measures descriptive variation and is not included in those intervals. No multiple-comparison adjustment is applied.
+## Robustness checks
+
+1. **Teacher forced A/B** applies argmax to the two cached log-probabilities within each presentation (exact ties to A), so the Teacher never ties. Student predictions stay greedy. The CSV reports the exact tie count.
+2. **Teacher-decisive subset** keeps pairs where the original greedy Teacher is FIRST or SECOND in both orders. All models use the identical subset; prompt clusters are rebuilt within it.
+3. **B_cond** measures bias as `(#FIRST − #SECOND) / (#FIRST + #SECOND)` over decisive presentations within valid pairs; the agreement and coverage statistics are those of the primary comparison.
+
+Changed predictions or subsets receive fresh paired intervals. Intervals represent prompt-sampling uncertainty conditional on the trained runs; seed SD is reported separately. No multiple-comparison adjustment is applied.
 
 ## Outputs
 
-- `outputs/step4_matched_primary.csv` contains 84 frozen rows. Each row gives the split, recipe, seed or seed mean, Teacher and Student metrics, paired differences and intervals, Agreement and coverage pass flags, and formal improvement status.
-- `outputs/step4_sensitivity.csv` contains the same comparisons for the four post-hoc variants (336 rows). Post-hoc bias support is distinct from formal eligibility. `n_pairs` and `n_prompt_clusters` specify the sample for each variant.
-- `outputs/step4_frontier.csv` contains 87 rows, including one Teacher point per split and the E1 Text reference. Descriptive nondominance considers all seed means and the Teacher point within each split. A point is dominated if another has at least as much agreement and no more absolute bias, with one strict improvement. Formal eligibility comes from the frozen comparison alone. OOD is labeled supporting evidence. Frontier coordinates preserve individual student seeds as well.
-- `outputs/step4_summary.md` summarizes the frozen and post-hoc outcomes. Missing inputs and undefined statistics are reported independently from rule failures.
+- `outputs/step4_matched_primary.csv`: one row per split, recipe and seed or seed mean, with Teacher and student metrics, paired differences and intervals, the verdict and the frontier flag.
+- `outputs/step4_sensitivity.csv`: the same comparisons for the three robustness checks.
+- `outputs/step4_frontier.csv`: agreement and absolute bias for every seed mean and the Teacher, with descriptive nondominance. OOD is labeled supporting evidence.
+- `outputs/step4_summary.md`: verdict tables for the primary rule and the robustness checks.
 
-Val, Test, and OOD stay separate throughout. No model or threshold is selected using Test. The legacy E1 records omit some evaluation settings, although the aligned pair metadata and saved greedy metrics were verified.
+Val, Test, and OOD stay separate throughout. No model is selected using Test.

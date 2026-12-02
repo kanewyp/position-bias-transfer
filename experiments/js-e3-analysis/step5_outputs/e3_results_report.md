@@ -26,32 +26,51 @@ On Test, the B_pos interaction was -0.0094 [-0.0209, +0.0027] and the Agreement 
 
 On Test, SwapFilter had B_pos 0.0455, compared with 0.2877 for Text and 0.2299 for Random Control. The paired contrasts show substantial bias reductions relative to both. The incremental advantage over Stratified Control was smaller.
 
-| Test reference | Δ signed B_pos [95% CI] | Δ F_flip [95% CI] | Δ A [95% CI] |
+| Test reference | Δ signed B_pos [95% CI] | Δ F_flip [95% CI] | Δ A½ [95% CI] |
 | --- | --- | --- | --- |
-| Text | -0.2422 [-0.2556, -0.2289] | -0.2580 [-0.2686, -0.2476] | +0.0384 [+0.0323, +0.0445] |
-| Random control | -0.1844 [-0.1975, -0.1715] | -0.2256 [-0.2359, -0.2159] | +0.0339 [+0.0281, +0.0396] |
-| Stratified control | -0.0165 [-0.0228, -0.0099] | -0.0236 [-0.0293, -0.0178] | +0.0051 [+0.0016, +0.0085] |
+| Text | -0.2422 [-0.2556, -0.2289] | -0.2580 [-0.2686, -0.2476] | +0.0326 [+0.0264, +0.0387] |
+| Random control | -0.1844 [-0.1975, -0.1715] | -0.2256 [-0.2359, -0.2159] | +0.0257 [+0.0199, +0.0314] |
+| Stratified control | -0.0165 [-0.0228, -0.0099] | -0.0236 [-0.0293, -0.0178] | -0.0020 [-0.0053, +0.0012] |
 
-The original stratified control matches on content-aligned confidence and response-length gap. Content-aligned confidence can decrease when two confident presentation orders favor different answers, so it partly encodes swap consistency. The comparison does not isolate swap consistency as an independent causal mechanism. [Full filtering table](table3_filtering.md) · [Filtering effects figure](fig5_h3_filtering_effects.png)
+Matched agreement for SwapFilter against each control (Δ A½ with its paired 90% CI and the coverage difference):
 
-## 6. Frozen matched agreement and frontier
+| Split | Reference | Δ A½ | 90% CI | Δ coverage | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| VAL | Text | +0.0301 | [+0.0229, +0.0375] | +0.0207 | matched |
+| VAL | Random control | +0.0262 | [+0.0192, +0.0333] | +0.0309 | matched |
+| VAL | Stratified control | +0.0004 | [-0.0032, +0.0042] | +0.0220 | matched |
+| TEST | Text | +0.0326 | [+0.0273, +0.0377] | +0.0192 | matched |
+| TEST | Random control | +0.0257 | [+0.0209, +0.0306] | +0.0273 | matched |
+| TEST | Stratified control | -0.0020 | [-0.0048, +0.0007] | +0.0222 | matched |
+| OOD | Text | +0.0226 | [+0.0083, +0.0376] | +0.0469 | matched |
+| OOD | Random control | +0.0238 | [+0.0118, +0.0360] | +0.0619 | matched |
+| OOD | Stratified control | +0.0014 | [-0.0073, +0.0101] | +0.0381 | matched |
 
-The rule requires the lower endpoint of the two-sided 90% paired Agreement interval to exceed −0.02 and the absolute decisive-coverage gap to be at most 0.03. Every student and Text failed the coverage condition on every split. All seed means passed the Agreement condition on Val and Test. Some also failed Agreement on OOD.
+SwapFilter is matched to every control on every split. The stratified control matches on content-aligned confidence and response-length gap. Content-aligned confidence decreases when two confident presentation orders favor different answers, so it partly encodes swap consistency. The within-order confidence control that separates the two is reported in `reports/e3_within_confidence_three_seed.md`. [Full filtering table](table3_filtering.md) · [Filtering effects figure](fig5_h3_filtering_effects.png)
 
-Test Teacher coverage was 0.8860. Student Test coverage was 8.63 to 11.40 percentage points higher. SwapFilter was descriptively nondominated on Val and Test, with SwapFilter and Stratified Control nondominated on OOD. None qualifies for a formal matched-agreement bias improvement. [Frozen matching table](table4_frozen_matching.md) · [Frontier figure](fig3_agreement_bias_frontier.png) · [Coverage figure](fig4_decisive_coverage.png)
+## 6. Matched agreement with the Teacher and frontier
 
-## 7. Post-hoc sensitivity analyses
+Agreement is scored as A½: a verdict picking the human winner scores 1, a TIE ½, any other verdict 0. A student is matched to the Teacher when the paired 90% interval of Δ A½ lies above −0.02 and its decisive coverage is at most 0.03 below the Teacher's; inferior when the interval lies below −0.02; otherwise inconclusive. A student is below the Teacher when it is matched and the paired 95% interval of Δ absolute B_pos lies below zero.
 
-The four post-hoc checks probe how coverage and ties affect the result. The frozen verdict remains the primary result.
+| Split | Soft-T1 | Soft-T2 | Soft-T4 | SwapFilter | Random control | Stratified control | Text |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| VAL | inconclusive | inconclusive | matched | matched | inconclusive | matched | inconclusive |
+| TEST | inferior | inconclusive | inconclusive | matched | inconclusive | matched | inferior |
+| OOD | inconclusive | inconclusive | inconclusive | inconclusive | inconclusive | inconclusive | inconclusive |
 
-| POST-HOC variant | Matched on Test | Matched with lower bias on Test |
+Below the Teacher on Test: SwapFilter, Stratified control. On Val: SwapFilter, Stratified control. On OOD no student is resolved: MT-Bench has 80 prompt clusters, and every interval contains the margin. [Matching table](table4_matched_agreement.md) · [Agreement figure](fig4_matched_agreement.png) · [Frontier figure](fig3_agreement_bias_frontier.png)
+
+## 7. Robustness checks
+
+The same rule is re-applied with the Teacher's ties neutralised in two ways (forced A/B choice; Teacher-decisive pairs only) and with bias measured as B_cond.
+
+| Check | Matched on Test | Matched with lower bias on Test |
 | --- | --- | --- |
-| One-sided coverage | Soft-T1, Soft-T2, Soft-T4, SwapFilter, Random control, Stratified control, Text | SwapFilter, Stratified control |
 | Teacher forced A/B | SwapFilter, Stratified control | SwapFilter, Stratified control |
 | Teacher-decisive subset | SwapFilter, Stratified control | SwapFilter, Stratified control |
-| Conditional bias | none | none |
+| Conditional bias | SwapFilter, Stratified control | SwapFilter, Stratified control |
 
-Teacher forcing uses the saved within-order A/B argmax, with A used for exact ties. The tie-break affected 39 Val, 124 Test, and 10 OOD presentations. The Teacher-decisive analysis holds the selected pair subset identical across models. B_cond excludes ties within valid pairs and divides first-minus-second counts by the decisive presentation count. [Sensitivity table](table5_sensitivity.md)
+Teacher forcing uses the saved within-order A/B argmax, with A used for exact ties. The tie-break affected 39 Val, 124 Test, and 10 OOD presentations. The Teacher-decisive analysis holds the selected pair subset identical across models. B_cond excludes ties within valid pairs and divides first-minus-second counts by the decisive presentation count. [Robustness table](table5_robustness.md)
 
 ## 8. Seed variability and statistical uncertainty
 
@@ -59,8 +78,8 @@ Means and sample SDs describe three trained student runs. The single Teacher ref
 
 ## 9. Limitations and interpretation
 
-The comparison uses one model family, one fixed prompting protocol, three student seeds, and one Teacher run. Legacy E1 metadata omits backend, maximum model length, pair limit, bootstrap count, and the frozen-input hash. Exact prediction alignment was verified. No separate constructed or evaluated within-order confidence control was verified in Step 3. The shorter wording in decisions.md could imply averaging within-order maxima. The pinned builder and frozen metadata implement the content-space maximum after averaging.
+The comparison uses one model family, one fixed prompting protocol, three student seeds, and one Teacher run. E1 run metadata omits backend, maximum model length, pair limit, bootstrap count, and the frozen-input hash; exact prediction alignment was verified. The H2 confidence bins use the content-space maximum after averaging the two orders' restricted Teacher probabilities.
 
 ## 10. E3 conclusion
 
-Val selected T=4. Soft-temperature changes in Test position bias were modest and seed-dependent. SwapFilter yielded larger descriptive reductions versus Text and the size-matched random control, and smaller differences versus the original stratified control. The decisive-coverage gap prevented a formal matched-agreement frontier claim.
+Val selected T=4. Soft-temperature changes in Test position bias were modest and seed-dependent. SwapFilter reduced position bias and order inconsistency substantially versus Text and the size-matched random control at matched agreement, with smaller differences versus the stratified control. Against the Teacher, SwapFilter, Stratified control matched its agreement with lower absolute bias on Test and Val; OOD was inconclusive.

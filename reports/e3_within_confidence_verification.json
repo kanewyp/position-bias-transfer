@@ -1,0 +1,362 @@
+[
+  {
+    "condition": "strat-within-swapsize",
+    "seed": 0,
+    "split": "val",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/strat-within-swapsize__s0/eval/val",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "3492a0f9cfda1b4d630a8fbcb7166ac3c3586d08380b0c9e951b8dd12a11260d",
+    "reduced_prediction_sha256": "aeb33478afbc29cf09dcc3d5c3e8ca5c00b5d24bca38403891b0dedab0ffca82",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "strat-within-swapsize",
+    "seed": 0,
+    "split": "test",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/strat-within-swapsize__s0/eval/test",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "a6d339f5e40581c22adcfd9f7166bb5615310f5feba83b7d55c11e6b70dcc7d1",
+    "reduced_prediction_sha256": "9e5d981b86b42aa96a2b7535c6956dc06ca047958b3e5f1de1d02f49fa9dbaf6",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "strat-within-swapsize",
+    "seed": 0,
+    "split": "ood",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/strat-within-swapsize__s0/eval/ood",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "e68193b36662f54d92137f0ea45846fa56b9c5b895109c7f6aeaebc84e52a585",
+    "reduced_prediction_sha256": "b141bb331794c8587db58916e140d2291e616ba7a30be72e054ed3bbff731dc4",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "strat-within-swapsize",
+    "seed": 1,
+    "split": "val",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/strat-within-swapsize__s1/eval/val",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "1a9faffae64a18ccd8d5a9cbdce5e624340c7903f4df54399ee510937599b94a",
+    "reduced_prediction_sha256": "7e587c08b4eaaddd185192fa8e6626560d05be2551111d38e91524921c9e0d34",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "strat-within-swapsize",
+    "seed": 1,
+    "split": "test",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/strat-within-swapsize__s1/eval/test",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "49757eefb9c6bc1919f2dd7f7acd715b8711472bf742753dd3892a01770d77ee",
+    "reduced_prediction_sha256": "a704984db089d7a8a85a90f39f89df0d64f40c7c54a7f445fff32786f8f0e57a",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "strat-within-swapsize",
+    "seed": 1,
+    "split": "ood",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/strat-within-swapsize__s1/eval/ood",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "8eea7155f29eb02cac4683f7d0004352c5d1591ad4fe801da954778e38461fbd",
+    "reduced_prediction_sha256": "b2c99b80394829d3192a86ae5edb57b0da2b76c3b5df4a69fba0ec24ac1a4ea9",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "strat-within-swapsize",
+    "seed": 2,
+    "split": "val",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/strat-within-swapsize__s2/eval/val",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "4078eae5f298c60abed0e85e41cc779376bf3d5d056b52b209ed91a7e1320273",
+    "reduced_prediction_sha256": "8ac1f59d51b3fc61091c113f121020e6ae20e1c8aa343ab5545b9014f22f6a7e",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "strat-within-swapsize",
+    "seed": 2,
+    "split": "test",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/strat-within-swapsize__s2/eval/test",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "fbf291c90abab3c3a1c9c81f452ee014fb7ddffe03bd26c71be19d8273448f10",
+    "reduced_prediction_sha256": "bc41d2fb96ac7565ae91b0e6bd445add14b2e8a25f2777c7e087ed39a812485c",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "strat-within-swapsize",
+    "seed": 2,
+    "split": "ood",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/strat-within-swapsize__s2/eval/ood",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "40cdb454b8d395c2230373b727a4b728f5121867e6f001df090bd38ae91d2684",
+    "reduced_prediction_sha256": "41da09f37853aba9f9ff34c5237d66ca798cd1b84dbde532a891b7ef9a4cd040",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "swapfilter",
+    "seed": 0,
+    "split": "val",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/swapfilter__s0/eval/val",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "89cd71a885c892af0cc81ae0f6ff3d87f8a40b336777b627d517a7049e662592",
+    "reduced_prediction_sha256": "4bf04bd13e4ef35b115f74930ad8d61ee23ab3dc1b398bd4bc5b599e9f678617",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "swapfilter",
+    "seed": 0,
+    "split": "test",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/swapfilter__s0/eval/test",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "3de245b3d15407b4dcde37c5d513a8c360d129cf1147f2bca1d0b2f1976a4e71",
+    "reduced_prediction_sha256": "446b23a2e9e9c50d1b11b5e08e575f4fa1786cca8e0f2fed2e77b2691273c80d",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "swapfilter",
+    "seed": 0,
+    "split": "ood",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/swapfilter__s0/eval/ood",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "8fe48034358d28d759f38e43406156996ef7762b32a02d149f0dd63a6961b45f",
+    "reduced_prediction_sha256": "73f8484640f51d37f1c173faaf5674834e3aad07c10f572fb458852947d941b0",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "swapfilter",
+    "seed": 1,
+    "split": "val",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/swapfilter__s1/eval/val",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "aa21f3e406978f7669991cbeac955f64e09e4801bbfeace32bafa434b9c6026a",
+    "reduced_prediction_sha256": "3812e21ec5a727632c56f9f9ebad7f8c1131f799106e9db6ddd19302cb5b579d",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "swapfilter",
+    "seed": 1,
+    "split": "test",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/swapfilter__s1/eval/test",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "76fe91911a96971ec1ba1e0270f4ded2c1ff46d8bd3b48b039b617c3fe53aebb",
+    "reduced_prediction_sha256": "1b8a01e7f88de2d45bedc1d0f7dccb3c9f61bca003649a506b88009d7e6f21dc",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "swapfilter",
+    "seed": 1,
+    "split": "ood",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/swapfilter__s1/eval/ood",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "fa14324f517ea1b430be8c8445eabe1a088fd0beb979160cb275dcf4042fd6e5",
+    "reduced_prediction_sha256": "299dd4c72b149b54d94ed57cd880fa646b7e3e169efc0d6024ab9398bbca8f2f",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "swapfilter",
+    "seed": 2,
+    "split": "val",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/swapfilter__s2/eval/val",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "f01ae2c494f5a523a0e86dfe142561d3047382684a905664bb80a3a1a53a8f06",
+    "reduced_prediction_sha256": "9c2067a8601df1598d371d2ce60035516d82d77df586f4e92f8a169a5b5ab1ca",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "swapfilter",
+    "seed": 2,
+    "split": "test",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/swapfilter__s2/eval/test",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "dfee508731027b415979fdf2caa1ba5f38b82cd37cd9a7d5ff608e735d8900c0",
+    "reduced_prediction_sha256": "7429554bcdfcc116862e4a47545ed5bd5862173e39aff56dba0dcafaa899f5c7",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "swapfilter",
+    "seed": 2,
+    "split": "ood",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/swapfilter__s2/eval/ood",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "da1920fca2f5bfdd7196f3c7d59f889078797fef1aa1311694d892c5cf53b91a",
+    "reduced_prediction_sha256": "b8b36110d7d5e26707d83210e3ef41d4883a3cf77157810f75e82101a2e82cd8",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "rand-swapsize",
+    "seed": 0,
+    "split": "val",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/rand-swapsize__s0/eval/val",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "4694acafa6173e7560431f4aef895cf64841af987cefd55cb38765e44cdef735",
+    "reduced_prediction_sha256": "bd18fa915635c0f8914d628fd37a2871dcadfb2311f6a3c53d250a5f16c29fda",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "rand-swapsize",
+    "seed": 0,
+    "split": "test",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/rand-swapsize__s0/eval/test",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "70eadb0bf416a0b11df837a3bcbc6ab64ba9043ca50d8a3737f6d5188a7ab1f7",
+    "reduced_prediction_sha256": "d0683817cbe7546a4b0e3e4a93fa65cc0fd31c94cb068c3aa244d8c4c5f769b6",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "rand-swapsize",
+    "seed": 0,
+    "split": "ood",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/rand-swapsize__s0/eval/ood",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "9ca41e3c59e7ba05d61add3704654dc1801c532e42cb495b0d283811d6319186",
+    "reduced_prediction_sha256": "48a1682650fcf3f7a351840c6aaf34ff580641f757523a45e25989b6d37f583b",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "rand-swapsize",
+    "seed": 1,
+    "split": "val",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/rand-swapsize__s1/eval/val",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "5a5fc6629227993974fda6ce1187d4ee3cdbc7915b99d81498c68229a347831f",
+    "reduced_prediction_sha256": "d943e574dbf536675902179719465c1558a917cec9b82fa9603d816c882f54f4",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "rand-swapsize",
+    "seed": 1,
+    "split": "test",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/rand-swapsize__s1/eval/test",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "726a74d58ae37cbba880d4c4a04c7c2a7b8d5339aedbfb99dd486628b773951e",
+    "reduced_prediction_sha256": "cea1444fd0774419fe06cc07bf88aec8adc35c8dc7c42afd234702597a31d4c3",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "rand-swapsize",
+    "seed": 1,
+    "split": "ood",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/rand-swapsize__s1/eval/ood",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "e0b0a2fe00a9688bad683b5992e8a1a0286022ca2f13f8e283f60b99a1816215",
+    "reduced_prediction_sha256": "b6c8f6e70c62a2edd83f22253c576c3abb37816e7e04ed360670103ec7d187f8",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "rand-swapsize",
+    "seed": 2,
+    "split": "val",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/rand-swapsize__s2/eval/val",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "d1ca1d9efd4c681f55fb85424336e53ac07071fabc32d9098a696f659f5e9e58",
+    "reduced_prediction_sha256": "a43e49eed1480936970f376703bdee41c73a13786812a11cf8c43bbc008c1c86",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "rand-swapsize",
+    "seed": 2,
+    "split": "test",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/rand-swapsize__s2/eval/test",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "f2068329b7de881031ba6f2608cfcc52c86bd8adc29d532f1874c2ea5e0b4154",
+    "reduced_prediction_sha256": "cbc6f12956298ef303c2da9e4947ddad2ae750155ed46e1253f65a37414f34f8",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "rand-swapsize",
+    "seed": 2,
+    "split": "ood",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/rand-swapsize__s2/eval/ood",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "072a77068f0847ea419e31708f731a29359af3289e94f1cceafa5a08fc6a260b",
+    "reduced_prediction_sha256": "a1c15fde44edaea71ca4f7e3c93e0acbf45b258e6726baf34d1844b5b4e03b1a",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "strat-swapsize",
+    "seed": 0,
+    "split": "val",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/strat-swapsize__s0/eval/val",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "aed65e84032d9d50187dbd5ab3e1e04f1cd6f961d8ca944f75c07a28f6e463ca",
+    "reduced_prediction_sha256": "76486a764906b8432d6ab978da09e6ee8b34388f962c6895ce0e0f96fc7967ca",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "strat-swapsize",
+    "seed": 0,
+    "split": "test",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/strat-swapsize__s0/eval/test",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "62961f228b43907cc2a9ec77e24eab91bb946da0bbff41222299678b879d4f43",
+    "reduced_prediction_sha256": "f500902b791f9780fd9bef26f99d7fbee42fc25481412398db6f7f2b47b38d53",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "strat-swapsize",
+    "seed": 0,
+    "split": "ood",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/strat-swapsize__s0/eval/ood",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "5d16bc1cb94737ac24e4333513f5106e599efeb2098c2b399d7130590b94acb2",
+    "reduced_prediction_sha256": "4b01685f5368d700dfeab32ded0fcf19a6b86697e9dacc6f48074874e38f72e5",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "strat-swapsize",
+    "seed": 1,
+    "split": "val",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/strat-swapsize__s1/eval/val",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "35f1f7cc47770d07ecf2c5f1003c2c732f967f16c6afd1d8da4d2d5a7de0f0a2",
+    "reduced_prediction_sha256": "271ae0a7e518bea563db6f947a07f55444297307e8e8ad8ef2b84cec525effac",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "strat-swapsize",
+    "seed": 1,
+    "split": "test",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/strat-swapsize__s1/eval/test",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "d70209199f0f53ec7574076ad72c62f8da0b3212ba5435d347b85ed0e257d410",
+    "reduced_prediction_sha256": "52d7c98ba5890784c02af160a5263a510517464bf00a0c842c230eecf66cb529",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "strat-swapsize",
+    "seed": 1,
+    "split": "ood",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/strat-swapsize__s1/eval/ood",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "07b11a9f700ccb03c22b96be27709bcad962332d3da30aac37af5babd1ccae7a",
+    "reduced_prediction_sha256": "1e8214b5cfcfb8bb713718bbb3fe47f6ee4819fd70d1cc146b8da412986b85aa",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "strat-swapsize",
+    "seed": 2,
+    "split": "val",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/strat-swapsize__s2/eval/val",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "b0323ed8c71bded9f958755d740749b019aef597c304cbee06481f35e7183fd5",
+    "reduced_prediction_sha256": "991299bd96af3713477bc6d99515236ae62e15274bd1bb9ca84d366355e1e88a",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "strat-swapsize",
+    "seed": 2,
+    "split": "test",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/strat-swapsize__s2/eval/test",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "0da503c54450daf0d44a9a80aa303f4cfc09aa35ccd59db89c87601cb0c25295",
+    "reduced_prediction_sha256": "6834bf3bdb007e43872e4ce4880d6e0d1724a6f278f49bb9d0b263ead4c3cbbd",
+    "metrics_recomputed": true
+  },
+  {
+    "condition": "strat-swapsize",
+    "seed": 2,
+    "split": "ood",
+    "source": "/home/kanewyp/Projects/DistillationBiasTransfer/runs/e3/strat-swapsize__s2/eval/ood",
+    "complete_hashes_verified": true,
+    "original_prediction_sha256": "a133824224d2cc0ba02c98bfe16d0bf7bbbd58aafe5b301276821974aec74602",
+    "reduced_prediction_sha256": "90b81be4a7bfcc0ece326b2fef47e72c86db3446631aef1a0c9511bf5142d713",
+    "metrics_recomputed": true
+  }
+]

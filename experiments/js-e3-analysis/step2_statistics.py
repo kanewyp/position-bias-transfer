@@ -23,7 +23,7 @@ SEEDS = (0, 1, 2)
 CONDITIONS = (*step1.CONDITIONS, "text", "teacher")
 CONTRASTS = (*((condition, "text") for condition in step1.CONDITIONS),
              ("swapfilter", "rand-swapsize"), ("swapfilter", "strat-swapsize"))
-PRIMITIVES = ("B_pos", "F_flip", "A", "decisive_pair_coverage")
+PRIMITIVES = ("B_pos", "F_flip", "A", "decisive_pair_coverage", "A_half")
 COMPARISON_METRICS = ("B_pos", "abs_B_pos", *PRIMITIVES[1:])
 SEED_METRICS = (*COMPARISON_METRICS, "tie_rate", "invalid_rate")
 STATE_COLUMNS = ["h", "v_xy", "v_yx", "c_xy", "c_yx"]
@@ -119,8 +119,8 @@ def align_pairs(unit, pairs, reference, saved_alignment):
 
 def verify_saved(unit, pairs, saved):
     point = metrics.metrics_from_pairs(pairs)
-    for key, value in point.items():
-        raw = saved.get(f"greedy_{key}", "")
+    for key in step1.METRICS:
+        value, raw = point[key], saved.get(f"greedy_{key}", "")
         if not raw or not np.isclose(value, float(raw), atol=1e-12, rtol=1e-12, equal_nan=True):
             raise ValueError(f"{unit.prefix}: greedy {key} disagrees with Step 1 ({value} vs {raw})")
     return point
@@ -185,11 +185,11 @@ def summarize_bootstrap(samples, point):
         "undefined_replicates" if undefined else "ok"
     )
     result = dict(status=status, valid_replicates=valid, undefined_replicates=undefined,
-                  ci95_low="", ci95_high="", ci90_two_sided_low="", lower90_one_sided="")
+                  ci95_low="", ci95_high="", ci90_two_sided_low="", ci90_two_sided_high="")
     if status == "ok":
-        lo, hi, lower_ci, lower_bound = np.quantile(samples, [0.025, 0.975, 0.05, 0.10])
+        lo, hi, lo90, hi90 = np.quantile(samples, [0.025, 0.975, 0.05, 0.95])
         result.update(ci95_low=float(lo), ci95_high=float(hi),
-                      ci90_two_sided_low=float(lower_ci), lower90_one_sided=float(lower_bound))
+                      ci90_two_sided_low=float(lo90), ci90_two_sided_high=float(hi90))
     return result
 
 
@@ -321,9 +321,9 @@ def markdown(summaries, comparisons, details, split_counts, n_boot, seed):
               f"and {len(details)} bootstrap-summary rows.",
               f"- {len(undefined_seeds)} undefined seed-summary rows and {len(undefined)} "
               "bootstrap rows with undefined points or replicates. Affected intervals are blank.",
-              "- The frozen matched-agreement inputs use the lower endpoint of a two-sided "
-              "90% CI (5th percentile). The requested one-sided 90% lower bound (10th percentile) "
-              "is stored separately. Step 2 reports both without applying a matched-agreement verdict.",
+              "- A_half scores a TIE verdict 1/2 and is the agreement score of the matched-agreement "
+              "rule. Its inputs are the two-sided 90% CI endpoints (5th and 95th percentiles), stored "
+              "for every contrast. Step 2 applies no verdict; Step 4 does.",
               "- Numeric seed IDs match the frozen training protocol and both runners use the seed "
               "argument. E1 Text uses the original trainer and E3 uses the shared trainer. Filtering "
               "can alter examples or schedules, so seed IDs alone do not establish independence "

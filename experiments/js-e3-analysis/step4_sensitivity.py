@@ -1,4 +1,4 @@
-"""Frozen E3 matched-agreement evaluation and four separate post-hoc analyses."""
+"""E3 matched agreement against the Teacher (METRICS.md section 8) and three robustness checks."""
 
 from __future__ import annotations
 
@@ -17,24 +17,24 @@ step1 = stats.step1
 core = stats.core
 OUTPUT = stats.OUTPUT
 STUDENTS = (*step1.CONDITIONS, "text")
-PRIMARY = "frozen_primary"
-POST_HOC = ("one_sided_coverage", "teacher_forced_ab", "teacher_decisive_subset", "B_cond")
+PRIMARY = "primary"
+ROBUSTNESS = ("teacher_forced_ab", "teacher_decisive_subset", "B_cond")
 COVERAGE = "decisive_pair_coverage"
-THRESHOLD = Fraction(3, 100)
 N_BOOT = 2000
-POINT_METRICS = ("A", "B_pos", "abs_B_pos", "F_flip", COVERAGE, "tie_rate", "invalid_rate")
-PAIRED_METRICS = ("A", "B_pos", "abs_B_pos", "F_flip", COVERAGE)
+POINT_METRICS = ("A", "A_half", "B_pos", "abs_B_pos", "F_flip", COVERAGE, "tie_rate", "invalid_rate")
+PAIRED_METRICS = ("A", "A_half", "B_pos", "abs_B_pos", "F_flip", COVERAGE)
 FILES = ("step4_matched_primary.csv", "step4_sensitivity.csv", "step4_frontier.csv",
          "step4_summary.md")
 
 
-def classify(lower, coverage_gap, one_sided=False):
-    if lower == "" or not math.isfinite(lower) or not math.isfinite(coverage_gap):
+def classify(lower, upper, coverage_gap):
+    """Agreement pass, coverage pass and the shared matched-agreement verdict."""
+    if "" in (lower, upper) or not all(math.isfinite(float(x)) for x in (lower, upper, coverage_gap)):
         return None, None, "undefined"
     coverage_gap = coverage_gap if isinstance(coverage_gap, Fraction) else Fraction(str(coverage_gap))
-    agreement = lower > -0.02
-    coverage = (coverage_gap >= -THRESHOLD if one_sided else abs(coverage_gap) <= THRESHOLD)
-    return agreement, coverage, "matched" if agreement and coverage else "not_matched"
+    verdict = stats.metrics.matched_agreement(lower, upper, coverage_gap)
+    return (lower > -stats.metrics.MATCH_MARGIN,
+            coverage_gap >= -stats.metrics.MATCH_COVERAGE, verdict)
 
 
 def forced_ab(frame):
@@ -153,7 +153,7 @@ def comparison_rows(split, variant, prof, n_boot, seed, ties=""):
         student = {s: points[recipe, s] for s in stats.SEEDS}
         for aggregation, seeds in (("seed_mean", stats.SEEDS), *((f"s{s}", (s,)) for s in stats.SEEDS)):
             row = dict(split=split, recipe=recipe, aggregation=aggregation, variant=variant,
-                       scope="FROZEN" if variant == PRIMARY else "POST-HOC",
+                       scope="PRIMARY" if variant == PRIMARY else "ROBUSTNESS",
                        position_bias_metric="B_cond" if variant == "B_cond" else "B_pos",
                        n_student_seeds=len(seeds), n_pairs=n_pairs, n_prompt_clusters=n_prompts,
                        n_boot=n_boot, rng_seed=seed, teacher_ab_exact_ties=ties, issue="")
@@ -175,10 +175,11 @@ def comparison_rows(split, variant, prof, n_boot, seed, ties=""):
                     ci = stats.summarize_bootstrap(sampled[:, column], difference)
                     for field in ("ci95_low", "ci95_high", "undefined_replicates", "status"):
                         row[f"delta_{name}_{field}"] = ci[field]
-                    if metric == "A":
-                        row["delta_A_ci90_two_sided_low"] = ci["ci90_two_sided_low"]
-            agreement, coverage, match = classify(row["delta_A_ci90_two_sided_low"], gap,
-                                                  one_sided=variant == POST_HOC[0])
+                    if metric == "A_half":
+                        row["delta_A_half_ci90_two_sided_low"] = ci["ci90_two_sided_low"]
+                        row["delta_A_half_ci90_two_sided_high"] = ci["ci90_two_sided_high"]
+            agreement, coverage, match = classify(row["delta_A_half_ci90_two_sided_low"],
+                                                  row["delta_A_half_ci90_two_sided_high"], gap)
             bias_name = "abs_B_cond" if variant == "B_cond" else "abs_B_pos"
             upper = row[f"delta_{bias_name}_ci95_high"]
             if match == "matched":
@@ -190,7 +191,7 @@ def comparison_rows(split, variant, prof, n_boot, seed, ties=""):
                 bias = "undefined" if match == "undefined" else "not_eligible"
             row.update(agreement_pass=agreement, coverage_pass=coverage, match_status=match,
                        matched_bias_status=bias,
-                       formal_frontier_improvement=(bias == "lower_bias_supported")
+                       frontier_improvement=(bias == "lower_bias_supported")
                        if variant == PRIMARY else "")
             yield row
 
@@ -199,7 +200,7 @@ def blocked_rows(split, variant, issue):
     for condition in STUDENTS:
         for aggregation in ("seed_mean", "s0", "s1", "s2"):
             yield dict(split=split, recipe=condition, aggregation=aggregation, variant=variant,
-                       scope="FROZEN" if variant == PRIMARY else "POST-HOC", match_status="blocked",
+                       scope="PRIMARY" if variant == PRIMARY else "ROBUSTNESS", match_status="blocked",
                        matched_bias_status="blocked", issue=str(issue))
 
 
@@ -222,12 +223,11 @@ def analyze(n_boot, seed):
             full = profile(tables, rng(), n_boot)
         except (ValueError, OSError, KeyError) as exc:
             primary.extend(blocked_rows(split, PRIMARY, exc))
-            for variant in POST_HOC:
+            for variant in ROBUSTNESS:
                 sensitivity.extend(blocked_rows(split, variant, exc))
             continue
         primary.extend(comparison_rows(split, PRIMARY, full, n_boot, seed))
-        sensitivity.extend(comparison_rows(split, POST_HOC[0], full, n_boot, seed))
-        for variant in POST_HOC[1:]:
+        for variant in ROBUSTNESS:
             try:
                 ties = ""
                 if variant == "teacher_forced_ab":
@@ -252,13 +252,13 @@ def frontier(primary):
         group = [dict(split=split, condition="teacher", aggregation="single_reference",
                       A=teacher.get("teacher_A", ""), abs_B_pos=teacher.get("teacher_abs_B_pos", ""),
                       coverage=teacher.get(f"teacher_{COVERAGE}", ""), match_status="reference",
-                      formal_frontier_improvement="", issue=teacher["issue"])]
+                      frontier_improvement="", issue=teacher["issue"])]
         for row in split_rows:
             group.append(dict(split=split, condition=row["recipe"], aggregation=row["aggregation"],
                               A=row.get("student_A", ""), abs_B_pos=row.get("student_abs_B_pos", ""),
                               coverage=row.get(f"student_{COVERAGE}", ""),
                               match_status=row["match_status"],
-                              formal_frontier_improvement=row.get("formal_frontier_improvement", ""),
+                              frontier_improvement=row.get("frontier_improvement", ""),
                               issue=row["issue"]))
         points = [row for row in group if row["aggregation"] in ("seed_mean", "single_reference")]
         complete = all(row["A"] != "" and row["abs_B_pos"] != "" for row in points)
@@ -280,32 +280,33 @@ def fmt(value, signed=True):
 
 
 def summary(primary, sensitivity, positions, n_boot, seed):
-    lines = ["# E3 Step 4 matched agreement and sensitivity", "",
+    lines = ["# E3 Step 4 matched agreement with the Teacher", "",
              f"{n_boot:,} paired prompt-cluster draws per split and analysis. RNG seed {seed}. "
              "Seed means weight seeds 0–2 equally against a single Teacher reference. "
              "Bootstrap intervals describe prompt-sampling uncertainty conditional on the saved "
              "runs. Sample SDs describe variability across those runs.", "",
-             "## Frozen primary comparison", "",
-             "Agreement passes when the 5th percentile of the paired student-minus-Teacher "
-             "agreement difference is strictly greater than −0.02. Coverage passes when the "
-             "absolute decisive-pair coverage gap is at most 0.03. A formal bias improvement "
-             "requires a match and a paired 95% absolute-bias interval entirely below zero.", "",
-             "| Split | Student | Δ Agreement | Agreement lower 90% endpoint | Δ Coverage | "
-             "Match | Formal bias improvement |",
-             "| --- | --- | ---: | ---: | ---: | --- | --- |"]
+             "## Matched agreement and frontier", "",
+             "Agreement is A½ (a TIE verdict scores ½). A student is matched when the 5th percentile "
+             "of the paired student-minus-Teacher ΔA½ exceeds −0.02 and its decisive-pair coverage "
+             "is at most 0.03 below the Teacher's; inferior when the 95th percentile is below −0.02; "
+             "otherwise inconclusive. A frontier improvement requires a match and a paired 95% "
+             "absolute-bias interval entirely below zero.", "",
+             "| Split | Student | Δ A½ | 90% CI | Δ Coverage | Verdict | Frontier improvement |",
+             "| --- | --- | ---: | --- | ---: | --- | --- |"]
     for row in primary:
         if row["aggregation"] != "seed_mean":
             continue
-        formal = row.get("formal_frontier_improvement", "")
-        verdict = "yes" if formal is True else "no" if formal is False else "—"
-        lines.append(f"| {row['split']} | {row['recipe']} | {fmt(row.get('delta_A', ''))} | "
-                     f"{fmt(row.get('delta_A_ci90_two_sided_low', ''))} | "
+        frontier_flag = row.get("frontier_improvement", "")
+        verdict = "yes" if frontier_flag is True else "no" if frontier_flag is False else "—"
+        lines.append(f"| {row['split']} | {row['recipe']} | {fmt(row.get('delta_A_half', ''))} | "
+                     f"[{fmt(row.get('delta_A_half_ci90_two_sided_low', ''))}, "
+                     f"{fmt(row.get('delta_A_half_ci90_two_sided_high', ''))}] | "
                      f"{fmt(row.get(f'delta_{COVERAGE}', ''))} | {row['match_status']} | {verdict} |")
-    lines += ["", "## Post-hoc sensitivity", "",
-              "| Split | Variant | Matched E3 recipes | Matched E3 with lower bias supported | Text match |",
+    lines += ["", "## Robustness checks", "",
+              "| Split | Check | Matched E3 recipes | Matched E3 with lower bias supported | Text |",
               "| --- | --- | --- | --- | --- |"]
     for split in step1.SPLITS:
-        for variant in POST_HOC:
+        for variant in ROBUSTNESS:
             rows = [r for r in sensitivity if r["split"] == split and r["variant"] == variant
                     and r["aggregation"] == "seed_mean"]
             matched = [r["recipe"] for r in rows if r["recipe"] != "text"
@@ -319,14 +320,13 @@ def summary(primary, sensitivity, positions, n_boot, seed):
             lines.append(f"| {split} | {variant} | {', '.join(matched) or fallback} | "
                          f"{', '.join(supported) or fallback} | {text} |")
     lines += ["",
-              "- One-sided coverage keeps the full predictions and applies only a student "
-              "coverage floor of Teacher coverage minus 0.03.",
               "- Forced A/B reconstructs Teacher verdicts from the saved per-presentation "
-              "log-probabilities. Exact ties choose A by first argmax. Student verdicts stay greedy.",
+              "log-probabilities, so the Teacher never ties. Exact ties choose A by first argmax. "
+              "Student verdicts stay greedy.",
               "- The Teacher-decisive subset uses original greedy Teacher predictions to "
               "select pairs decisive in both orders. All models use precisely that subset.",
               "- B_cond excludes ties within valid pairs. A pair with either INVALID order "
-              "is excluded, as in primary B_pos. The denominator is the first plus second "
+              "is excluded, as in B_pos. The denominator is the first plus second "
               "presentation count in those valid pairs.", ""]
     for split in step1.SPLITS:
         forced = next(r for r in sensitivity if r["split"] == split
@@ -350,10 +350,10 @@ def summary(primary, sensitivity, positions, n_boot, seed):
         lines.append(f"- {split} pointwise nondominated recipes or references: "
                      f"{', '.join(members) or 'unavailable'}.")
     lines += ["", "Descriptive positions compare point estimates for agreement and mean per-seed "
-              "absolute bias. Formal eligibility comes exclusively from the frozen table. "
+              "absolute bias. Verdicts come from the matched-agreement table. "
               "Student seed rows are retained for inspection. OOD is supporting evidence. "
               "Intervals are per comparison without multiplicity adjustment. No Test-based "
-              "selection or threshold changes were made.",
+              "selection was made.",
               "", f"Unavailable input issues: {len(issues)}. Undefined paired statistics: "
               f"{len(undefined)}."]
     for issue in issues:
@@ -366,11 +366,11 @@ def summary(primary, sensitivity, positions, n_boot, seed):
 BASE_FIELDS = ["split", "recipe", "aggregation", "variant", "scope", "position_bias_metric",
                "n_student_seeds", "n_pairs", "n_prompt_clusters", "n_boot", "rng_seed",
                "teacher_ab_exact_ties", "agreement_pass", "coverage_pass", "match_status",
-               "matched_bias_status", "formal_frontier_improvement", "issue",
-               "delta_A_ci90_two_sided_low"]
+               "matched_bias_status", "frontier_improvement", "issue",
+               "delta_A_half_ci90_two_sided_low", "delta_A_half_ci90_two_sided_high"]
 FRONTIER_FIELDS = ["split", "condition", "aggregation", "analysis_scope", "A", "abs_B_pos",
                    "coverage", "descriptive_nondominated", "match_status",
-                   "formal_frontier_improvement", "issue"]
+                   "frontier_improvement", "issue"]
 
 
 def table_fields(conditional=False):

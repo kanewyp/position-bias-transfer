@@ -6,10 +6,13 @@ diagnostics: SwapCons, DoubleTie, A_first/A_second/G_order, valid_pair_coverage.
 Exploratory (2026-11-28): logit_table / logit_decomposition split the verdict log-odds into
 position and content components.
 Input: presentations with pair_id, prompt_id, order, human_label and a verdict column of slots.
-Ties count 0 in B_pos and as failures in A. Undefined ratios are NaN, never 0.
+Ties count 0 in B_pos and as failures in A. A_half scores a TIE verdict 1/2 and is the agreement
+score of the matched-agreement rule (`matched_agreement`). Undefined ratios are NaN, never 0.
 """
 
 from __future__ import annotations
+
+from fractions import Fraction
 
 import numpy as np
 import pandas as pd
@@ -17,6 +20,8 @@ import pandas as pd
 from posbias.core import to_content
 
 DECISIVE = ("FIRST", "SECOND")
+MATCH_MARGIN = 0.02  # non-inferiority margin on A_half
+MATCH_COVERAGE = Fraction(3, 100)  # the treated model may abstain at most this much more
 
 
 def pair_table(pres: pd.DataFrame, verdict_col: str = "greedy_slot") -> pd.DataFrame:
@@ -52,6 +57,7 @@ def metrics_from_pairs(t: pd.DataFrame) -> dict[str, float]:
     valid = (v_xy != "INVALID") & (v_yx != "INVALID")
     both_dec = valid & np.isin(v_xy, DECISIVE) & np.isin(v_yx, DECISIVE)
     right_xy, right_yx = (c_xy == h) & dec, (c_yx == h) & dec
+    tie_xy, tie_yx = (v_xy == "TIE") & dec, (v_yx == "TIE") & dec
     # A_first: order with the human-preferred response shown first (XY if h == X else YX)
     right_first = np.where(h == "X", right_xy, right_yx) & dec
     right_second = np.where(h == "X", right_yx, right_xy) & dec
@@ -61,6 +67,8 @@ def metrics_from_pairs(t: pd.DataFrame) -> dict[str, float]:
     b_pos = _ratio(n_first - n_second, 2 * valid.sum())
     return {
         "A": _ratio(right_xy.sum() + right_yx.sum(), 2 * dec.sum()),
+        "A_half": _ratio(right_xy.sum() + right_yx.sum() + 0.5 * (tie_xy.sum() + tie_yx.sum()),
+                         2 * dec.sum()),
         "B_pos": b_pos,
         "abs_B_pos": abs(b_pos),
         "SwapCons": _ratio((valid & (c_xy == c_yx) & np.isin(c_xy, ("X", "Y"))).sum(), valid.sum()),
@@ -77,6 +85,23 @@ def metrics_from_pairs(t: pd.DataFrame) -> dict[str, float]:
         "decisive_pair_coverage": _ratio(both_dec.sum(), n),
         "n_pairs": float(n),
     }
+
+
+def matched_agreement(lo90: float, hi90: float, coverage_gap) -> str:
+    """Matched-agreement verdict for treated a vs reference b (final_report/METRICS.md section 8).
+
+    lo90, hi90: two-sided 90% paired CI of A_half(a) - A_half(b); coverage_gap: coverage(a) -
+    coverage(b), exact as a Fraction where available. Returns matched | inferior | inconclusive |
+    abstains_more | undefined.
+    """
+    if any(not np.isfinite(float(x)) for x in (lo90, hi90, coverage_gap)):
+        return "undefined"
+    tol = MATCH_COVERAGE if isinstance(coverage_gap, Fraction) else float(MATCH_COVERAGE)
+    if coverage_gap < -tol:
+        return "abstains_more"
+    if lo90 > -MATCH_MARGIN:
+        return "matched"
+    return "inferior" if hi90 < -MATCH_MARGIN else "inconclusive"
 
 
 def compute_metrics(pres: pd.DataFrame, verdict_col: str = "greedy_slot") -> dict[str, float]:

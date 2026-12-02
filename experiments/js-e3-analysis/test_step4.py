@@ -1,4 +1,4 @@
-"""Offline tests for the frozen rule and all Step 4 variants."""
+"""Offline tests for the matched-agreement rule and all Step 4 checks."""
 
 from fractions import Fraction
 import unittest
@@ -26,32 +26,26 @@ def pairs(verdicts):
 class Step4Tests(unittest.TestCase):
     def test_strict_agreement_threshold(self):
         classify = sensitivity.classify
-        self.assertEqual(classify(-0.02, 0), (False, True, "not_matched"))
-        self.assertEqual(classify(np.nextafter(-0.02, 0), 0), (True, True, "matched"))
-        self.assertEqual(classify("", 0), (None, None, "undefined"))
+        self.assertEqual(classify(-0.02, 0, 0), (False, True, "inconclusive"))
+        self.assertEqual(classify(np.nextafter(-0.02, 0), 0, 0), (True, True, "matched"))
+        self.assertEqual(classify(-0.05, -0.021, 0), (False, True, "inferior"))
+        self.assertEqual(classify("", 0, 0), (None, None, "undefined"))
 
-    def test_exact_coverage_limits(self):
+    def test_one_sided_exact_coverage_limit(self):
         classify = sensitivity.classify
-        for gap in (Fraction(3, 100), Fraction(-3, 100), 0.03):
+        for gap in (Fraction(3, 100), Fraction(-3, 100), 0.10):
             with self.subTest(gap=gap):
-                self.assertEqual(classify(0, gap), (True, True, "matched"))
-        self.assertEqual(classify(0, Fraction(31, 1000)), (True, False, "not_matched"))
-        student = {seed: {sensitivity.COVERAGE: .93} for seed in stats.SEEDS}
+                self.assertEqual(classify(0, 0.01, gap), (True, True, "matched"))
+        self.assertEqual(classify(0, 0.01, Fraction(-31, 1000)), (True, False, "abstains_more"))
+        student = {seed: {sensitivity.COVERAGE: .87} for seed in stats.SEEDS}
         gap = sensitivity.coverage_gap(student, {sensitivity.COVERAGE: .9}, stats.SEEDS, 100)
-        self.assertEqual(gap, Fraction(3, 100))
+        self.assertEqual(gap, Fraction(-3, 100))
 
-    def test_one_sided_coverage_does_not_relax_agreement(self):
-        classify = sensitivity.classify
-        self.assertEqual(classify(0, 0.10, one_sided=True), (True, True, "matched"))
-        self.assertEqual(classify(0, -0.03, one_sided=True), (True, True, "matched"))
-        self.assertEqual(classify(0, -0.031, one_sided=True), (True, False, "not_matched"))
-        self.assertEqual(classify(-0.02, 0.10, one_sided=True), (False, True, "not_matched"))
-
-    def test_paired_90_percent_endpoint(self):
+    def test_paired_90_percent_endpoints(self):
         points = np.linspace(-0.04, 0.06, 101)
         bounds = stats.summarize_bootstrap(points, 0.01)
         self.assertAlmostEqual(bounds["ci90_two_sided_low"], -0.035)
-        self.assertNotEqual(bounds["ci90_two_sided_low"], bounds["lower90_one_sided"])
+        self.assertAlmostEqual(bounds["ci90_two_sided_high"], 0.055)
 
     def test_same_prompt_draws_cancel_identical_teacher_and_student(self):
         predictions = pairs([("FIRST", "SECOND"), ("FIRST", "FIRST"), ("SECOND", "FIRST")])
@@ -99,20 +93,23 @@ class Step4Tests(unittest.TestCase):
         self.assertTrue(np.isnan(point["teacher", 0]["B_pos"]))
         self.assertTrue(np.isnan(draws["teacher", 0][:, 0]).all())
 
-    def test_formal_bias_improvement_stays_gated(self):
-        teacher = pairs([("FIRST", "FIRST"), ("TIE", "TIE")])
+    def test_tie_neutral_agreement_and_frontier_gate(self):
+        # The Teacher ties where the student picks the winner: A favours the student, A_half does not.
+        teacher = pairs([("FIRST", "SECOND"), ("TIE", "TIE")])
         student = pairs([("FIRST", "SECOND"), ("FIRST", "SECOND")])
         tables = {("teacher", 0): teacher, **{
             (condition, seed): student for condition in sensitivity.STUDENTS for seed in stats.SEEDS
         }}
         prof = sensitivity.profile(tables, np.random.default_rng(0), 10)
-        primary = next(sensitivity.comparison_rows("val", sensitivity.PRIMARY, prof, 10, 0))
-        posthoc = next(sensitivity.comparison_rows("val", sensitivity.POST_HOC[0], prof, 10, 0))
-        self.assertEqual(primary["match_status"], "not_matched")
-        self.assertFalse(primary["formal_frontier_improvement"])
-        self.assertEqual(posthoc["match_status"], "matched")
-        self.assertEqual(posthoc["matched_bias_status"], "lower_bias_supported")
-        self.assertEqual(posthoc["formal_frontier_improvement"], "")
+        row = next(sensitivity.comparison_rows("val", sensitivity.PRIMARY, prof, 10, 0))
+        self.assertEqual(row["delta_A"], 0.5)
+        self.assertEqual(row["delta_A_half"], 0.25)
+        self.assertEqual(row["scope"], "PRIMARY")
+        self.assertEqual(row["match_status"], "matched")
+        self.assertEqual(row["matched_bias_status"], "lower_bias_not_supported")
+        self.assertFalse(row["frontier_improvement"])
+        check = next(sensitivity.comparison_rows("val", "B_cond", prof, 10, 0))
+        self.assertEqual((check["scope"], check["frontier_improvement"]), ("ROBUSTNESS", ""))
 
 
 if __name__ == "__main__":

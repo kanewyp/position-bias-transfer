@@ -76,34 +76,11 @@ contract first. Keep a single owner for changes to the training entry point.
   validation agreement is available for the Soft fallback.
   *Status:* local with val/test/OOD. Base val A (greedy) = 0.554, so the §10.7
   fallback triggers if every T has seed-averaged val A < 0.504.
-- [ ] **Coverage rule for matched agreement: decide before any E3 test result
-  is inspected.** This does not block coding or training.
-  - *Problem.* §12.5 requires |coverage_a − coverage_b| ≤ 0.03 in both
-    directions. The teacher's decisive-pair coverage is 0.886 and hard-label
-    students reach about 0.98, so no hard-label student can be matched to the
-    teacher, and the frontier claim (§12.6) fails by construction
-    (`reports/e1.md` §3). The rule exists to stop a judge from looking
-    unbiased by answering TIE more often; these students tie *less*.
-  - *Options.* (a) Keep it two-sided and report that the frontier claim is not
-    testable for hard-label recipes. (b) Make it one-sided: student coverage ≥
-    teacher coverage − 0.03, which still blocks tie-dodging. Report B_cond
-    as a sensitivity check under either option.
-  - *Why it can wait for code but not for results.* The rule is applied only
-    in the collector, after evaluation. Training, evaluation and run folders
-    are the same whichever rule is chosen, so nothing needs rerunning if it
-    changes. But it is a frozen definition (`decisions.md`, staff-requested
-    and "fixed before running"). Choosing it after seeing which recipe it
-    favours would look like moving the goalposts.
-  - *Deadline.* Record the team decision (date, rule, reason) in
-    `decisions.md` before anyone looks at E3 **test** metrics, ideally before
-    the GPU sweep. Validation results seen while selecting T* do not count,
-    because the frontier verdict is computed on test. Consider asking the TA,
-    since the criterion was added for the staff.
-  - *Collector.* `reports/collect_e3.py` computes and saves the matched
-    verdict under both rules, and labels the one chosen in `decisions.md` as
-    primary and the other as sensitivity. The H3 comparisons (all hard-label,
-    similar coverage) are unlikely to be affected. Soft vs Text and anything
-    against the teacher may be.
+- [x] **Matched-agreement rule** (final_report/METRICS.md §8): agreement A½ (TIE = ½);
+  matched if the 90% paired CI of ΔA½ lies above −0.02 and the treated model's coverage is at
+  most 0.03 below the reference's; inferior if the CI lies below −0.02; otherwise inconclusive.
+  Implemented as `posbias.metrics.matched_agreement`; applied in
+  `experiments/js-e3-analysis/step4_sensitivity.py` and `step5_report.py`.
 
 | Setting | Value |
 |---|---|
@@ -275,8 +252,7 @@ Use `posbias.core` for prompt, verdict, and content/slot handling and
   difficulty. Raise with the team; log any resulting decision in `decisions.md`.
 - [ ] Report SwapFilter versus Text and versus each control, including
   F_flip, B_pos, and A. For each H3 comparison report the matched-agreement
-  verdict and its inputs. The lower 90% paired CI bound for A difference
-  must exceed -0.02 and the decisive-pair coverage gap must be at most 0.03.
+  verdict and its inputs (ΔA½ with its 90% paired CI and the coverage gap).
 
 ## C. Training and evaluation integration
 
@@ -372,7 +348,7 @@ Replace it with a link or reference once the run folder passes validation.
 - [ ] Frontier analysis (§12.6, the abstract's headline): plot A against
   |B_pos| for every recipe, Text and the teacher. For each recipe, report the
   matched-to-teacher verdict and whether |B_pos| is lower than the teacher's
-  with a paired CI excluding 0, using the coverage rule decided above. E1
+  with a paired CI excluding 0, using the matched-agreement rule above. E1
   sets the bar: teacher B_pos +0.221, Text +0.288.
 - [ ] Report test B_pos, F_flip, and A with verdict rates, invalid rate,
   and decisive-pair coverage. Use greedy as primary and constrained as

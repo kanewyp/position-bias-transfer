@@ -319,8 +319,11 @@ runs/<experiment>/<condition>__s<seed>/
   - **E1 transmission (abstract):** T = (B_pos(Text) − B_pos(Gold)) − B_pos(Teacher), with a paired CI on test.
     Amplified if sign(B_Teacher)·T > 0 and the CI excludes 0; attenuated if < 0 and excludes 0; otherwise transmitted.
   - **H2 (staff):** the interaction [(Soft(T*) − Text) in the low bin] − [(Soft(T*) − Text) in the high bin] on B_pos and A.
-- **12.5 Matched agreement (staff).** a is matched to b iff the lower bound of the 90% paired CI of (A_a − A_b) > −0.02 and
-  |decisive_pair_coverage_a − decisive_pair_coverage_b| ≤ 0.03. Output `matched` or `not_matched` together with the numbers.
+- **12.5 Matched agreement.** Agreement is A½: per presentation on human-decisive pairs, 1 if the picked
+  response is the human winner, ½ if TIE, 0 otherwise. a is matched to b iff the lower bound of the 90% paired CI of
+  (A½_a − A½_b) > −0.02 and decisive_pair_coverage_a ≥ decisive_pair_coverage_b − 0.03; `inferior` if the upper bound
+  < −0.02 (coverage permitting), `inconclusive` otherwise, `abstains_more` if the coverage condition fails. Output the
+  verdict with the numbers (`posbias.metrics.matched_agreement`; E3: `experiments/js-e3-analysis/step4_sensitivity.py`).
 - **12.6 Frontier (abstract).** A student is "below its teacher" iff it is matched to the teacher (12.5, with b = teacher) and
   its |B_pos| is lower with a paired CI excluding 0. Optional: interpolate B_pos at the teacher's A along the snapshot curve.
 

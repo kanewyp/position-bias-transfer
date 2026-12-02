@@ -28,9 +28,11 @@ SPLITS = ("val", "test", "ood")
 CONDITIONS = ("soft-t1", "soft-t2", "soft-t4", "swapfilter", "rand-swapsize", "strat-swapsize")
 PAYLOAD = ("config.json", "metrics.json", "presentations.parquet")
 FILES = ("complete.json", *PAYLOAD)
-METRICS = tuple(metrics.metrics_from_pairs(pd.DataFrame(
+# Metrics the evaluator saves in metrics.json. A_half is derived from the same saved verdicts
+# during analysis (Step 2) and is checked there against posbias.metrics.
+METRICS = tuple(key for key in metrics.metrics_from_pairs(pd.DataFrame(
     columns=["h", "v_xy", "v_yx", "c_xy", "c_yx"]
-)))
+)) if key != "A_half")
 KEYS = ["pair_id", "order", "prompt_id", "human_label", "greedy_slot"]
 IDENTITY = ("condition", "seed", "model", "split", "backend", "limit_pairs",
             "pairs_sha256", "adapter_sha256", "prompt_version", "n_boot", "max_model_len")

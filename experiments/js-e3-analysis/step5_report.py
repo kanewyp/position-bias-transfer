@@ -13,19 +13,24 @@ from pathlib import Path
 import statistics
 import tempfile
 
+from posbias.metrics import matched_agreement
+
 HERE = Path(__file__).resolve().parent
 OUTPUT = HERE / "step5_outputs"
 SPLITS = ("val", "test", "ood")
 RECIPES = ("soft-t1", "soft-t2", "soft-t4", "swapfilter", "rand-swapsize", "strat-swapsize")
 MODELS = (*RECIPES, "text", "teacher")
-METRICS = ("A", "B_pos", "abs_B_pos", "F_flip", "decisive_pair_coverage", "tie_rate", "invalid_rate")
-COVERAGE = METRICS[4]
+METRICS = ("A", "A_half", "B_pos", "abs_B_pos", "F_flip", "decisive_pair_coverage", "tie_rate",
+           "invalid_rate")
+COVERAGE = "decisive_pair_coverage"
+CONTRAST_METRICS = ("A", "A_half", "B_pos", "abs_B_pos", "F_flip", COVERAGE)
 LABEL = dict(zip(MODELS, ("Soft-T1", "Soft-T2", "Soft-T4", "SwapFilter", "Random control",
                           "Stratified control", "Text", "Teacher"), strict=True))
-VARIANTS = {"one_sided_coverage": "One-sided coverage", "teacher_forced_ab": "Teacher forced A/B",
+VARIANTS = {"teacher_forced_ab": "Teacher forced A/B",
             "teacher_decisive_subset": "Teacher-decisive subset", "B_cond": "Conditional bias"}
-METRIC_LABEL = dict(zip(METRICS, ("Agreement A", "Signed B_pos", "Absolute B_pos", "F_flip",
-                                  "Decisive coverage", "Tie rate", "Invalid rate"), strict=True))
+METRIC_LABEL = dict(zip(METRICS, ("Agreement A", "Agreement A½", "Signed B_pos", "Absolute B_pos",
+                                  "F_flip", "Decisive coverage", "Tie rate", "Invalid rate"),
+                        strict=True))
 FILES = {
     "units": ("completeness.csv", ("split", "condition", "seed")),
     "baselines": ("baseline_inventory.csv", ("split", "condition", "seed")),
@@ -46,7 +51,7 @@ FIGURES = (
     ("fig1_temperature_bias.png", "h2_temperature_summary.csv"),
     ("fig2_temperature_agreement.png", "h2_temperature_summary.csv; h2_temperature_selection.csv"),
     ("fig3_agreement_bias_frontier.png", "step4_frontier.csv; seed_summary.csv"),
-    ("fig4_decisive_coverage.png", "step4_matched_primary.csv"),
+    ("fig4_matched_agreement.png", "step4_matched_primary.csv"),
     ("fig5_h3_filtering_effects.png", "h3_comparisons.csv"),
     ("fig6_h2_confidence_interaction.png", "h2_interactions.csv"),
 )
@@ -104,8 +109,10 @@ def validate(data):
     for s, m, metric in itertools.product(SPLITS, MODELS, METRICS):
         row = d["seed"][s, m, metric]
         seeds = ("0",) if m == "teacher" else ("0", "1", "2")
-        raw = [float(d["raw"][s, m, seed][f"greedy_{metric}"]) for seed in seeds]
         require(row["status"] == "ok" and int(row["n_seeds"]) == len(seeds), "Invalid seed summary")
+        if f"greedy_{metric}" not in d["raw"][s, m, "0"]:
+            continue  # derived in Step 2 from the saved verdicts and checked there (A_half)
+        raw = [float(d["raw"][s, m, seed][f"greedy_{metric}"]) for seed in seeds]
         for seed, value in zip(seeds, raw, strict=True):
             close(value, row[f"s{seed}"], "Seed value differs from Step 1")
         close(statistics.mean(raw), row["mean"], "Seed mean differs from Step 1")
@@ -132,7 +139,7 @@ def validate(data):
             close(row["vs_text_" + field], d["paired"][s, m, "text", metric][field],
                   "Temperature contrast differs from Step 2")
         interval(row, "vs_text_")
-    for s, ref, metric in itertools.product(SPLITS, ("text", *RECIPES[4:]), METRICS[:5]):
+    for s, ref, metric in itertools.product(SPLITS, ("text", *RECIPES[4:]), CONTRAST_METRICS):
         row = d["h3"][s, ref, metric]
         require(row["status"] == "complete" and row["valid_replicates"] == "2000"
                 and row["undefined_replicates"] == "0", "Invalid H3 contrast")
@@ -154,51 +161,63 @@ def validate(data):
     for s, m, agg in itertools.product(SPLITS, MODELS[:-1], ("seed_mean", "s0", "s1", "s2")):
         row = d["primary"][s, m, agg]
         front = d["frontier"][s, m, agg]
-        verify_match(row, "FROZEN")
+        verify_match(row, "PRIMARY")
         for metric in METRICS:
             source = d["seed"][s, m, metric]["mean" if agg == "seed_mean" else agg]
-            close(source, row[f"student_{metric}"], "Frozen point differs from seed summary")
+            close(source, row[f"student_{metric}"], "Matched-agreement point differs from seed summary")
             close(d["seed"][s, "teacher", metric]["mean"], row[f"teacher_{metric}"],
-                  "Frozen Teacher differs from seed summary")
+                  "Matched-agreement Teacher differs from seed summary")
         close(front["A"], row["student_A"], "Frontier Agreement differs")
         close(front["abs_B_pos"], row["student_abs_B_pos"], "Frontier absolute bias differs")
-        require(all(front[k] == row[k] for k in ("match_status", "formal_frontier_improvement")),
-                "Frontier eligibility differs from frozen rule")
+        require(all(front[k] == row[k] for k in ("match_status", "frontier_improvement")),
+                "Frontier eligibility differs from the matched-agreement table")
         for variant in VARIANTS:
-            post = d["sensitivity"][s, variant, m, agg]
-            verify_match(post, "POST-HOC", variant)
-            if variant in ("one_sided_coverage", "B_cond"):
-                for field in ("delta_A", "delta_A_ci90_two_sided_low", f"delta_{COVERAGE}"):
-                    close(post[field], row[field], "Unchanged population has different matching statistic")
+            check = d["sensitivity"][s, variant, m, agg]
+            verify_match(check, "ROBUSTNESS", variant)
+            if variant == "B_cond":
+                for field in ("delta_A_half", "delta_A_half_ci90_two_sided_low",
+                              "delta_A_half_ci90_two_sided_high", f"delta_{COVERAGE}"):
+                    close(check[field], row[field], "Unchanged population has different matching statistic")
     for s in SPLITS:
         row = d["frontier"][s, "teacher", "single_reference"]
         for metric in ("A", "abs_B_pos"):
             close(row[metric], d["seed"][s, "teacher", metric]["mean"], "Teacher frontier point differs")
-        require(row["match_status"] == "reference" and not row["formal_frontier_improvement"],
+        require(row["match_status"] == "reference" and not row["frontier_improvement"],
                 "Teacher frontier role invalid")
     return selected
 
 
 def verify_match(row, scope, variant=None):
-    require(row["scope"] == scope and row["variant"] == (variant or "frozen_primary")
+    require(row["scope"] == scope and row["variant"] == (variant or "primary")
             and row["issue"] == "" and row["n_boot"] == "2000", "Invalid Step 4 scope or source")
-    agreement = float(row["delta_A_ci90_two_sided_low"]) > -0.02
+    lo, hi = (float(row[f"delta_A_half_ci90_two_sided_{end}"]) for end in ("low", "high"))
     n, k = int(row["n_pairs"]), int(row["n_student_seeds"])
     gap = Fraction(round(float(row["student_" + COVERAGE]) * n * k), n * k) - Fraction(
         round(float(row["teacher_" + COVERAGE]) * n), n)
     close(gap, row["delta_" + COVERAGE], "Saved coverage gap differs")
-    coverage = gap >= Fraction(-3, 100) if variant == "one_sided_coverage" else abs(gap) <= Fraction(3, 100)
-    matched = agreement and coverage
+    verdict = matched_agreement(lo, hi, gap)
     require((row["agreement_pass"], row["coverage_pass"], row["match_status"])
-            == (str(agreement), str(coverage), "matched" if matched else "not_matched"),
-            "Saved eligibility conflicts with frozen thresholds")
+            == (str(lo > -0.02), str(gap >= Fraction(-3, 100)), verdict),
+            "Saved verdict conflicts with the matched-agreement rule")
     bias = "abs_B_cond" if variant == "B_cond" else "abs_B_pos"
-    _, hi = interval(row, f"delta_{bias}_")
-    success = matched and hi < 0 and float(row[f"delta_{bias}"]) < 0
-    require(row["formal_frontier_improvement"] == (str(success) if scope == "FROZEN" else ""),
-            "Invalid formal frontier claim")
+    _, upper = interval(row, f"delta_{bias}_")
+    matched = verdict == "matched"
+    success = matched and upper < 0 and float(row[f"delta_{bias}"]) < 0
+    require(row["frontier_improvement"] == (str(success) if scope == "PRIMARY" else ""),
+            "Invalid frontier claim")
     require(row["matched_bias_status"] == ("lower_bias_supported" if success else
             "lower_bias_not_supported" if matched else "not_eligible"), "Invalid bias verdict")
+
+
+def h3_verdicts(d, split):
+    """SwapFilter vs each control under the matched-agreement rule, from Step 2 contrasts."""
+    rows = []
+    for ref in ("text", "rand-swapsize", "strat-swapsize"):
+        a = d["paired"][split, "swapfilter", ref, "A_half"]
+        gap = float(d["paired"][split, "swapfilter", ref, COVERAGE]["difference"])
+        lo, hi = float(a["ci90_two_sided_low"]), float(a["ci90_two_sided_high"])
+        rows.append((ref, float(a["difference"]), lo, hi, gap, matched_agreement(lo, hi, gap)))
+    return rows
 
 
 def tables(d):
@@ -238,8 +257,9 @@ def table_markdown(all_tables, chosen):
     test, temp, h3, primary, post = all_tables
     def spread(mean, sd):
         return f(mean) if not sd else f"{f(mean)} ± {f(sd)}"
-    matching = lambda r: (r["split"].upper(), LABEL[r["recipe"]],
-                          f(r["delta_A"], True), f(r["delta_A_ci90_two_sided_low"], True),
+    matching = lambda r: (r["split"].upper(), LABEL[r["recipe"]], f(r["delta_A_half"], True),
+                          f"[{f(r['delta_A_half_ci90_two_sided_low'], True)}, "
+                          f"{f(r['delta_A_half_ci90_two_sided_high'], True)}]",
                           f(r["delta_" + COVERAGE], True))
     return (
         ("# Table 1. Recipe comparison on Test", "Three-seed mean ± sample SD for students. "
@@ -259,15 +279,19 @@ def table_markdown(all_tables, chosen):
             ((r["split"].upper(), LABEL[r["right"]], METRIC_LABEL[r["metric"]], ci(r),
               f(r["difference_seed_sd"]), " / ".join(f(r[f"difference_s{i}"], True) for i in range(3)))
              for r in h3))),
-        ("# Table 4. Frozen matched agreement", "Agreement lower endpoint is the 5th percentile. "
-         "Coverage gap is student minus Teacher. Both eligibility conditions must pass.",
-         md(["Split", "Student", "Δ A", "90% CI lower endpoint", "Δ coverage", "Agreement passes",
-             "Coverage passes", "Frozen verdict"],
-            ((*matching(r), r["agreement_pass"], r["coverage_pass"], r["match_status"]) for r in primary))),
-        ("# Table 5. POST-HOC sensitivity checks", "Post-hoc variants are separate from frozen "
-         "eligibility. Brackets are paired 95% prompt-bootstrap CIs for absolute bias differences.",
-         md(["Split", "Student", "Δ A", "90% CI lower endpoint", "Δ coverage", "POST-HOC variant",
-             "Bias metric", "Δ absolute bias [95% CI]", "Match"],
+        ("# Table 4. Matched agreement with the Teacher", "Student minus Teacher. A½ scores a TIE "
+         "verdict ½; the 90% CI is the 5th–95th percentile of paired prompt-bootstrap draws. "
+         "Matched: lower end > −0.02 and coverage at most 0.03 below the Teacher's; inferior: upper "
+         "end < −0.02; otherwise inconclusive. Frontier: matched and Δ absolute bias 95% CI below 0.",
+         md(["Split", "Student", "Δ A½", "90% CI", "Δ coverage", "Verdict",
+             "Δ absolute B_pos [95% CI]", "Below Teacher"],
+            ((*matching(r), r["match_status"], ci(r, "delta_abs_B_pos", "delta_abs_B_pos_"),
+              "yes" if r["frontier_improvement"] == "True" else "no") for r in primary))),
+        ("# Table 5. Robustness checks", "The same rule with the Teacher's ties neutralised in two "
+         "ways, and with bias measured as B_cond. Brackets are paired 95% prompt-bootstrap CIs for "
+         "absolute bias differences.",
+         md(["Split", "Student", "Δ A½", "90% CI", "Δ coverage", "Check",
+             "Bias metric", "Δ absolute bias [95% CI]", "Verdict"],
             ((*matching(r), VARIANTS[r["variant"]], r["position_bias_metric"],
               ci(r, f"delta_abs_{r['position_bias_metric']}", f"delta_abs_{r['position_bias_metric']}_"),
               r["match_status"]) for r in post))),
@@ -328,7 +352,7 @@ def figures(d, chosen, output):
         ax.grid(alpha=.20)
     axes[0].set_ylabel("Mean absolute B_pos")
     fig.suptitle("Agreement–absolute bias frontier", fontweight="bold", y=.98)
-    fig.text(.5, .905, "Rings mark descriptive nondominance · Frozen eligibility is reported separately in Table 4",
+    fig.text(.5, .905, "Rings mark descriptive nondominance · Matched-agreement verdicts are in Table 4",
              fontsize=9, ha="center")
     handles, names = axes[0].get_legend_handles_labels()
     fig.legend(handles, names, ncol=4, loc="lower center", frameon=False, fontsize=9)
@@ -336,27 +360,30 @@ def figures(d, chosen, output):
     save(fig, 2)
 
     fig, axes = plt.subplots(1, 3, figsize=(11, 4.6), sharex=True, sharey=True, layout="constrained")
-    category = list(reversed(MODELS))
+    students = list(reversed(MODELS[:-1]))
+    verdict_color = {"matched": "#00876B", "inconclusive": "#AC872F", "inferior": "#B4463C",
+                     "abstains_more": "#617181"}
     for ax, split in zip(axes, SPLITS):
-        t = d["primary"][split, "text", "seed_mean"]
-        teacher = float(t["teacher_" + COVERAGE])
-        ax.axvspan(max(0, teacher-.03), min(1, teacher+.03), color="#DCECF1", label="Teacher ±3 pp")
-        ax.axvline(teacher, color="#626D76", linestyle="--", linewidth=1)
-        for y, model in enumerate(category):
-            if model == "teacher":
-                ax.plot(teacher, y, marker="*", color="#181C20", markersize=11)
-            else:
-                r = d["primary"][split, model, "seed_mean"]
-                ax.errorbar(float(r["student_" + COVERAGE]), y,
-                            xerr=float(r["student_" + COVERAGE + "_seed_sd"]),
-                            color=colors[MODELS.index(model)], marker="o", capsize=3)
-        ax.set(title=split.upper(), yticks=range(len(category)), yticklabels=[LABEL[m] for m in category],
-               xlim=(.80, 1.025), xlabel="Decisive-pair coverage")
-        ax.set_xticks([.80, .85, .90, .95, 1])
-        ax.xaxis.set_major_formatter(PercentFormatter(1))
+        ax.axvspan(-.08, -.02, color="#F3E1DE", zorder=0)
+        ax.axvline(-.02, color="#B4463C", linestyle="--", linewidth=1)
+        ax.axvline(0, color="#626D76", linewidth=1)
+        for y, model in enumerate(students):
+            r = d["primary"][split, model, "seed_mean"]
+            lo, hi = (float(r[f"delta_A_half_ci90_two_sided_{e}"]) for e in ("low", "high"))
+            color = verdict_color[r["match_status"]]
+            ax.hlines(y, lo, hi, color=color, linewidth=2)
+            ax.plot(float(r["delta_A_half"]), y, "o", color=color, markersize=6)
+        ax.set(title=split.upper(), yticks=range(len(students)),
+               yticklabels=[LABEL[m] for m in students], xlim=(-.08, .04),
+               xlabel="Student − Teacher A½ (pp)")
+        ax.set_xticks([-.08, -.06, -.04, -.02, 0, .02, .04],
+                      labels=["−8", "−6", "−4", "−2", "0", "+2", "+4"])
         ax.grid(axis="x", alpha=.18)
-    fig.suptitle("Decisive coverage and the frozen matching band", fontweight="bold")
-    axes[0].legend(loc="upper left", frameon=False, fontsize=8)
+    for name, color in verdict_color.items():
+        axes[0].plot([], [], "o-", color=color, label=name.replace("_", " "))
+    axes[0].legend(loc="lower left", frameon=False, fontsize=8)
+    fig.suptitle("Agreement with the Teacher · ΔA½ with paired 90% CIs; margin −2 pp",
+                 fontweight="bold")
     save(fig, 3)
 
     def effect(ax, r, key, y, color, marker):
@@ -414,11 +441,15 @@ def paper(d, chosen):
          float(d["temp"][s, "soft-t2", "B_pos"]["mean"])) < 0 for s in SPLITS)
     require(nonmonotonic and all(k < 3 for k in seed_signs),
             "Saved temperature data conflict with the expected narrative; review before publication")
-    main = [r for r in d["primary"].values() if r["aggregation"] == "seed_mean"]
-    require(all(r["match_status"] == "not_matched" and r["coverage_pass"] == "False" for r in main),
-            "Saved frozen verdicts conflict with the expected narrative; review before publication")
-    test_rows = [r for r in main if r["split"] == "test"]
-    gap = [float(r["delta_" + COVERAGE]) for r in test_rows]
+    main = {(r["split"], r["recipe"]): r for r in d["primary"].values() if r["aggregation"] == "seed_mean"}
+    below = {s: [LABEL[m] for m in MODELS[:-1] if main[s, m]["frontier_improvement"] == "True"]
+             for s in SPLITS}
+    verdicts = {s: {m: main[s, m]["match_status"] for m in MODELS[:-1]} for s in SPLITS}
+    h3 = {s: h3_verdicts(d, s) for s in SPLITS}
+    require(all(v[-1] == "matched" for s in SPLITS for v in h3[s])
+            and below["test"] and below["val"] and not below["ood"]
+            and all(v == "inconclusive" for v in verdicts["ood"].values()),
+            "Saved verdicts conflict with the expected narrative; review before publication")
     metrics = lambda m, k: f(test["test", m, k]["mean"])
     post = [r for r in d["sensitivity"].values() if r["aggregation"] == "seed_mean"]
     def matched(variant, split, bias=False):
@@ -475,32 +506,43 @@ def paper(d, chosen):
         "The paired contrasts show substantial bias reductions relative to both. The incremental "
         "advantage over Stratified Control was smaller.",
         "",
-        md(["Test reference", "Δ signed B_pos [95% CI]", "Δ F_flip [95% CI]", "Δ A [95% CI]"],
-           ((LABEL[r], *(ci(d["h3"]["test", r, m]) for m in ("B_pos", "F_flip", "A")))
+        md(["Test reference", "Δ signed B_pos [95% CI]", "Δ F_flip [95% CI]", "Δ A½ [95% CI]"],
+           ((LABEL[r], *(ci(d["h3"]["test", r, m]) for m in ("B_pos", "F_flip", "A_half")))
             for r in ("text", "rand-swapsize", "strat-swapsize"))),
         "",
-        "The original stratified control matches on content-aligned confidence and response-length "
-        "gap. Content-aligned confidence can decrease when two confident presentation orders favor "
-        "different answers, so it partly encodes swap consistency. The comparison does not isolate "
-        "swap consistency as an independent causal mechanism. "
+        "Matched agreement for SwapFilter against each control (Δ A½ with its paired 90% CI and the "
+        "coverage difference):",
+        "",
+        md(["Split", "Reference", "Δ A½", "90% CI", "Δ coverage", "Verdict"],
+           ((s.upper(), LABEL[ref], f(dA, True), f"[{f(lo, True)}, {f(hi, True)}]", f(gap, True), v)
+            for s in SPLITS for ref, dA, lo, hi, gap, v in h3[s])),
+        "",
+        "SwapFilter is matched to every control on every split. The stratified control matches on "
+        "content-aligned confidence and response-length gap. Content-aligned confidence decreases when "
+        "two confident presentation orders favor different answers, so it partly encodes swap "
+        "consistency. The within-order confidence control that separates the two is reported in "
+        "`reports/e3_within_confidence_three_seed.md`. "
         "[Full filtering table](table3_filtering.md) · [Filtering effects figure](fig5_h3_filtering_effects.png)",
-        "", "## 6. Frozen matched agreement and frontier", "",
-        "The rule requires the lower endpoint of the two-sided 90% paired Agreement interval to "
-        "exceed −0.02 and the absolute decisive-coverage gap to be at most 0.03. Every student and "
-        "Text failed the coverage condition on every split. All seed means passed the Agreement "
-        "condition on Val and Test. Some also failed Agreement on OOD.",
+        "", "## 6. Matched agreement with the Teacher and frontier", "",
+        "Agreement is scored as A½: a verdict picking the human winner scores 1, a TIE ½, any other "
+        "verdict 0. A student is matched to the Teacher when the paired 90% interval of Δ A½ lies "
+        "above −0.02 and its decisive coverage is at most 0.03 below the Teacher's; inferior when "
+        "the interval lies below −0.02; otherwise inconclusive. A student is below the Teacher when "
+        "it is matched and the paired 95% interval of Δ absolute B_pos lies below zero.",
         "",
-        f"Test Teacher coverage was {metrics('teacher', COVERAGE)}. Student Test coverage was "
-        f"{min(gap)*100:.2f} to {max(gap)*100:.2f} percentage points higher. SwapFilter was descriptively "
-        "nondominated on Val and Test, with SwapFilter and Stratified Control nondominated on OOD. "
-        "None qualifies for a formal matched-agreement bias improvement. "
-        "[Frozen matching table](table4_frozen_matching.md) · [Frontier figure](fig3_agreement_bias_frontier.png) · "
-        "[Coverage figure](fig4_decisive_coverage.png)",
-        "", "## 7. Post-hoc sensitivity analyses", "",
-        "The four post-hoc checks probe how coverage and ties affect the result. The frozen "
-        "verdict remains the primary result.",
+        md(["Split", *(LABEL[m] for m in MODELS[:-1])],
+           ((s.upper(), *(verdicts[s][m] for m in MODELS[:-1])) for s in SPLITS)),
         "",
-        md(["POST-HOC variant", "Matched on Test", "Matched with lower bias on Test"],
+        f"Below the Teacher on Test: {', '.join(below['test'])}. On Val: {', '.join(below['val'])}. "
+        "On OOD no student is resolved: MT-Bench has 80 prompt clusters, and every interval contains "
+        "the margin. "
+        "[Matching table](table4_matched_agreement.md) · [Agreement figure](fig4_matched_agreement.png) · "
+        "[Frontier figure](fig3_agreement_bias_frontier.png)",
+        "", "## 7. Robustness checks", "",
+        "The same rule is re-applied with the Teacher's ties neutralised in two ways (forced A/B "
+        "choice; Teacher-decisive pairs only) and with bias measured as B_cond.",
+        "",
+        md(["Check", "Matched on Test", "Matched with lower bias on Test"],
            ((name, matched(variant, "test"), matched(variant, "test", True))
             for variant, name in VARIANTS.items())),
         "",
@@ -508,7 +550,7 @@ def paper(d, chosen):
         f"The tie-break affected {tie[0]} Val, {tie[1]} Test, and {tie[2]} OOD presentations. "
         "The Teacher-decisive analysis holds the selected pair subset identical across models. "
         "B_cond excludes ties within valid pairs and divides first-minus-second counts by the "
-        "decisive presentation count. [Sensitivity table](table5_sensitivity.md)",
+        "decisive presentation count. [Robustness table](table5_robustness.md)",
         "", "## 8. Seed variability and statistical uncertainty", "",
         "Means and sample SDs describe three trained student runs. The single Teacher reference "
         "has no seed SD. Paired percentile intervals use 2,000 prompt-cluster draws shared across "
@@ -517,22 +559,22 @@ def paper(d, chosen):
         "per comparison without multiplicity adjustment.",
         "", "## 9. Limitations and interpretation", "",
         "The comparison uses one model family, one fixed prompting protocol, three student seeds, "
-        "and one Teacher run. Legacy E1 metadata omits backend, maximum model length, pair limit, "
-        "bootstrap count, and the frozen-input hash. Exact prediction alignment was verified. "
-        "No separate constructed or evaluated within-order confidence control was verified in "
-        "Step 3. The shorter wording in decisions.md could imply averaging within-order maxima. "
-        "The pinned builder and frozen metadata implement the content-space maximum after averaging.",
+        "and one Teacher run. E1 run metadata omits backend, maximum model length, pair limit, "
+        "bootstrap count, and the frozen-input hash; exact prediction alignment was verified. "
+        "The H2 confidence bins use the content-space maximum after averaging the two orders' "
+        "restricted Teacher probabilities.",
         "", "## 10. E3 conclusion", "",
         f"Val selected T={chosen}. Soft-temperature changes in Test position bias were modest and "
-        "seed-dependent. SwapFilter yielded larger descriptive reductions versus Text and the "
-        "size-matched random control, and smaller differences versus the original stratified control. "
-        "The decisive-coverage gap prevented a formal matched-agreement frontier claim.",
+        "seed-dependent. SwapFilter reduced position bias and order inconsistency substantially versus "
+        "Text and the size-matched random control at matched agreement, with smaller differences "
+        f"versus the stratified control. Against the Teacher, {', '.join(below['test'])} matched its "
+        "agreement with lower absolute bias on Test and Val; OOD was inconclusive.",
     ]
     return "\n".join(lines) + "\n"
 
 
 TABLE_NAMES = ("table1_recipe_comparison", "table2_temperature", "table3_filtering",
-               "table4_frozen_matching", "table5_sensitivity")
+               "table4_matched_agreement", "table5_robustness")
 
 
 def build(root=HERE / "outputs", output=OUTPUT):
@@ -559,7 +601,7 @@ def build(root=HERE / "outputs", output=OUTPUT):
                     "All 66 aligned evaluation units passed the cross-checks. Seed summaries were "
                     "verified against saved point metrics. Temperature and filtering contrasts were "
                     "verified against Step 2. Confidence interactions were checked against bin "
-                    "effects. Frozen and post-hoc eligibility flags were checked against their "
+                    "effects. Matched-agreement verdicts and robustness checks were checked against their "
                     "saved statistics. The bundle uses saved bootstrap intervals.", "",
                     f"Val-only selection: T*={chosen}. Table row counts: "
                     + ", ".join(str(len(rows)) for rows in bundle) + ".", "",

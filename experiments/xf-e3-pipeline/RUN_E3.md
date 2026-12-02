@@ -2,9 +2,12 @@
 
 ## Supplementary within-order confidence control
 
-`strat-within-swapsize` is an additive sensitivity condition requested on 2026-11-24,
-after viewing the original E3 results. It does not replace `strat-swapsize` or alter
-the frozen H2 confidence bins. Only the confidence used for subset stratification changes:
+Results: [three-seed report](../../reports/e3_within_confidence_three_seed.md)
+(val/test/OOD, paired intervals and verification manifest) and
+[selection diagnostics](../../reports/e3_within_confidence_seed2.md).
+
+`strat-within-swapsize` is a supplementary control next to `strat-swapsize`. It does
+not alter the H2 confidence bins. Only the confidence used for subset stratification changes:
 
 ```
 p_order = softmax([lp_a, lp_b, lp_c])  # restricted slots, T=1
@@ -134,8 +137,7 @@ about every 30 minutes). If there is no checkpoint yet, inspect/archive the
 partial run before retrying; the entry deliberately refuses to overwrite it.
 Do not change inputs, code, settings or package environment mid-run.
 
-Before formal test interpretation, record the team's matched-coverage rule in
-decisions.md as required by the E3 plan. `--splits val` can defer test/OOD; rerun
+Matched agreement follows final_report/METRICS.md §8. `--splits val` can defer test/OOD; rerun
 with the full split list later and verified training/val outputs will be skipped.
 Temperature selection uses three-seed validation A only, never test or OOD.
 

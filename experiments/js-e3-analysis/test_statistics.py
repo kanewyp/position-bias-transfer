@@ -83,10 +83,9 @@ class StatisticsTests(unittest.TestCase):
         result = stats.summarize_bootstrap(np.arange(101), 50)
         self.assertEqual((result["ci95_low"], result["ci95_high"]), (2.5, 97.5))
 
-    def test_two_definitions_of_90_percent_lower_bound(self):
+    def test_two_sided_90_percent_interval(self):
         result = stats.summarize_bootstrap(np.arange(101), 50)
-        self.assertEqual(result["ci90_two_sided_low"], 5)
-        self.assertEqual(result["lower90_one_sided"], 10)
+        self.assertEqual((result["ci90_two_sided_low"], result["ci90_two_sided_high"]), (5, 95))
 
     def test_absolute_bias_is_after_aggregation(self):
         pairs = table([("FIRST", "FIRST"), ("SECOND", "SECOND"), ("TIE", "TIE")])

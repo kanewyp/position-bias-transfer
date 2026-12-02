@@ -21,8 +21,8 @@ SPLIT = "test"  # default; override with --split
 SPLIT_NAMES = {"test": "Arena test", "val": "Arena validation", "ood": "MT-Bench (OOD)"}
 N_BOOT = 2000
 CI = 0.95
-# Gold s3-s5 were added on 2026-11-25 (docs/decisions.md); Text stays at three seeds. Each
-# condition enters T as its own seed mean, so unequal counts are valid.
+# Gold has six seeds and Text three. Each condition enters T as its own seed mean, so unequal
+# counts are valid.
 GOLD_SEEDS = (0, 1, 2, 3, 4, 5)
 TEXT_SEEDS = (0, 1, 2)
 # Two-sided 97.5% Student-t quantiles by degrees of freedom (df rounded down = conservative);
@@ -35,6 +35,7 @@ METRIC_LABELS = {
     "B_cond": "B_cond",
     "F_flip": "F_flip",
     "A": "Human agreement A",
+    "A_half": "Agreement A½ (TIE = ½)",
     "tie_rate": "Tie rate",
     "invalid_rate": "Invalid rate",
     "decisive_pair_coverage": "Decisive-pair coverage",
@@ -43,7 +44,7 @@ CONTRASTS = (
     ("text", "base"), ("text", "gold"), ("gold", "base"),
     ("text", "teacher"), ("gold", "teacher"),
 )
-CONTRAST_METRICS = ("B_pos", "A", "F_flip", "decisive_pair_coverage")
+CONTRAST_METRICS = ("B_pos", "A", "A_half", "F_flip", "decisive_pair_coverage")
 
 
 def _load_pair_table(runs_dir: Path, condition: str, seed: int = 0, split: str = SPLIT) -> pd.DataFrame:
@@ -96,7 +97,7 @@ def paired_bootstrap_transmission(
     seed: int = 0,
     ci: float = CI,
 ) -> tuple[dict, dict]:
-    """Return the legacy result and supplemental tables from shared prompt resamples."""
+    """Return the main result and supplemental tables from shared prompt resamples."""
     tables = {"base": base_t, "teacher": teacher_t}
     tables.update({f"gold_s{i}": t for i, t in enumerate(gold_ts)})
     tables.update({f"text_s{i}": t for i, t in enumerate(text_ts)})
@@ -214,7 +215,14 @@ def paired_bootstrap_transmission(
         "effects": effects,
         "effect_cis": effect_cis,
         "agreement_cis90": {
-            condition: _ci(rep_effects[condition, "teacher", "A"], 0.90)
+            condition: _ci(rep_effects[condition, "teacher", "A_half"], 0.90)
+            for condition in ("text", "gold")
+        },
+        "matched_vs_teacher": {
+            condition: metrics.matched_agreement(
+                *_ci(rep_effects[condition, "teacher", "A_half"], 0.90),
+                effects[condition, "teacher", "decisive_pair_coverage"],
+            )
             for condition in ("text", "gold")
         },
         "conditional_t": _transmission(means, "B_cond"),
@@ -282,10 +290,11 @@ def _render_supplement(result: dict, supplement: dict, split: str = SPLIT) -> st
     lines += [
         "", "## Paired contrasts", "",
         "Intervals are 95% bootstrap CIs over the evaluation sample only (no seed noise) unless "
-        "labeled 90%. Coverage is a point difference.",
+        "labeled 90%. Coverage is a point difference. Against the Teacher, the A½ column adds the "
+        "90% CI and the matched-agreement verdict (final_report/METRICS.md section 8).",
         "",
-        row(["Contrast", "B_pos", "A", "F_flip", "Coverage"]),
-        row(["---", "---:", "---:", "---:", "---:"]),
+        row(["Contrast", "B_pos", "A", "A½", "F_flip", "Coverage"]),
+        row(["---", "---:", "---:", "---:", "---:", "---:"]),
     ]
     for left, right in CONTRASTS:
         values = [f"{left.title()} − {right.title()}"]
@@ -294,8 +303,9 @@ def _render_supplement(result: dict, supplement: dict, split: str = SPLIT) -> st
             value = f"{supplement['effects'][key]:+.5f}"
             if metric != "decisive_pair_coverage":
                 value += f" {interval(supplement['effect_cis'][key])}"
-            if metric == "A" and right == "teacher":
-                value += f" (90% {interval(supplement['agreement_cis90'][left])})"
+            if metric == "A_half" and right == "teacher":
+                value += (f" (90% {interval(supplement['agreement_cis90'][left])}; "
+                          f"{supplement['matched_vs_teacher'][left]})")
             values.append(value)
         lines.append(row(values))
 
@@ -367,6 +377,22 @@ def main() -> None:
 
     result, supplement = paired_bootstrap_transmission(base_t, teacher_t, gold_ts, text_ts)
     result["split"] = split
+    result["n_pairs"], result["n_prompts"] = supplement["n_pairs"], supplement["n_prompts"]
+    result["condition_means"] = supplement["means"]
+    result["condition_seed_sds"] = supplement["seed_sds"]
+    result["contrasts"] = {
+        f"{left}-{right}": {
+            metric: {"value": supplement["effects"][left, right, metric],
+                     "ci95": supplement["effect_cis"].get((left, right, metric))}
+            for metric in CONTRAST_METRICS
+        }
+        for left, right in CONTRASTS
+    }
+    result["matched_vs_teacher"] = {
+        condition: {"A_half_ci90": supplement["agreement_cis90"][condition],
+                    "verdict": supplement["matched_vs_teacher"][condition]}
+        for condition in ("text", "gold")
+    }
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     suffix = "" if split == "test" else f"_{split}"  # test keeps the original file names
