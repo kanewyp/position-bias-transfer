@@ -31,12 +31,12 @@ from posbias.conditions import (
     selection_seed,
 )
 
-Q_VALUES = (0.25, 0.5, 0.75, 1.0)
+Q_VALUES = (0.125, 0.25, 0.375, 0.5, 0.75, 1.0)  # 0.125/0.375: dir only (decisions 2026-12-02)
 PAIRS_PATH = "data/pairs_v1.parquet"
 SEEDS = (0, 1, 2, 3, 4, 5)  # s3-s5 added 2026-11-25 (docs/decisions.md)
 
 def condition_name(mode: str, q: float) -> str:
-    return f"{mode}-q{round(q * 100)}"
+    return f"{mode}-q{100 * q:g}"  # dir-q25, dir-q12.5
 
 
 def main() -> None:

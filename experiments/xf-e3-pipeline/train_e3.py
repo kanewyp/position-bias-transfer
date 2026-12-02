@@ -26,7 +26,10 @@ CONDITIONS = (
     "rand-swapsize",
     "strat-swapsize",
     "strat-within-swapsize",
+    "swapavg-soft",
+    "swapavg-hard",
 )
+SOFT_TARGETS = ("soft-t1", "soft-t2", "soft-t4", "swapavg-soft")  # every other condition is one-hot
 
 
 def sha256(path: Path) -> str:
@@ -169,14 +172,19 @@ def build(args) -> tuple[pd.DataFrame, dict]:
             stratified_subset_pair_ids,
             swap_consistent_pair_ids,
         )
-        from training_table import build_soft_table, load_text_pool, restrict_to_pairs
+        from training_table import (
+            build_soft_table,
+            build_swapavg_table,
+            load_text_pool,
+            restrict_to_pairs,
+        )
     except ModuleNotFoundError as exc:
         raise ValueError(
             "builders missing: prepare on kc with this file beside its builders"
         ) from exc
 
     paths = [args.pairs, *args.text_tables]
-    needs_teacher = args.condition.startswith("soft-") or args.condition in (
+    needs_teacher = args.condition.startswith(("soft-", "swapavg-")) or args.condition in (
         "strat-swapsize", "strat-within-swapsize"
     )
     if needs_teacher:
@@ -191,6 +199,10 @@ def build(args) -> tuple[pd.DataFrame, dict]:
     info = {"pool_n_pairs": int(pool["pair_id"].nunique())}
     if args.condition.startswith("soft-"):
         table = build_soft_table(pool, pd.read_parquet(args.teacher), float(args.condition[-1]))
+    elif args.condition.startswith("swapavg-"):
+        table = build_swapavg_table(
+            pool, pd.read_parquet(args.teacher), hard=args.condition == "swapavg-hard"
+        )
     else:
         swap = swap_consistent_pair_ids(pool)
         if not swap:
@@ -340,7 +352,7 @@ def main(argv=None) -> None:
             info.update(condition=args.condition, seed=args.seed, builder_provenance=provenance())
         validate(table, tau)
         if (
-            not args.condition.startswith("soft-")
+            args.condition not in SOFT_TARGETS
             and not np.isin(np.stack(table["target_probs"]), [0, 1]).all()
         ):
             raise ValueError("hard condition must have one-hot targets")

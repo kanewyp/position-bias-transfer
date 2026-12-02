@@ -98,13 +98,15 @@ def test_real_builders_export_all_conditions_with_verified_targets(inputs, condi
     manifest = json.loads(path.with_suffix(".json").read_text())
     assert manifest["table_sha256"] == entry.sha256(path)
     assert manifest["condition"] == condition and manifest["pool_n_pairs"] == 30
-    assert len(table) == (60 if condition.startswith("soft") else 40)
+    assert len(table) == (60 if condition.startswith(("soft", "swapavg")) else 40)
     assert {"response_x", "response_y"} <= set(table)
     assert len(manifest["inputs"]) == (
-        5 if condition.startswith("soft") or condition.startswith("strat-") else 4
+        5 if condition.startswith(("soft", "strat-", "swapavg")) else 4
     )
-    if condition == "swapfilter":
+    if condition in ("swapfilter", "swapavg-hard"):
         assert manifest["label_B_pos"] == 0 and manifest["label_F_flip"] == 0
+    if condition.startswith("swapavg-"):  # soft: an exact p_x = p_y draw has no meaningful argmax
+        assert manifest["label_expected_B_pos"] == pytest.approx(0, abs=1e-12)
     if condition.startswith("strat-"):
         assert all(s["swap"] == s["selected"] for s in manifest["strata"])
     with pytest.raises(SystemExit):
@@ -121,6 +123,37 @@ def test_real_builders_export_all_conditions_with_verified_targets(inputs, condi
             "--skip-prepared",
         ]
     )
+
+
+def test_swapavg_averages_by_content_and_breaks_draws_as_tie(inputs):
+    from training_table import build_soft_table, build_swapavg_table, load_text_pool
+
+    pool = load_text_pool(
+        pd.read_parquet("data/pairs_v1.parquet"), 30,
+        [f"runs/e1/text__s{s}/train_table.parquet" for s in range(3)],
+    )
+    teacher = pd.read_parquet("data/teacher_v1/train.parquet")
+    for (pid, order), probs, slot in (  # p01: FIRST in both orders, 0.9 for x then 0.6 for y
+        (("p01", "XY"), [0.9, 0.1, 1e-12], "FIRST"),
+        (("p01", "YX"), [0.6, 0.4, 1e-12], "FIRST"),
+    ):
+        row = teacher["pair_id"].eq(pid) & teacher["order"].eq(order)
+        teacher.loc[row, ["lp_a", "lp_b", "lp_c"]] = np.log(probs)
+        teacher.loc[row, "constrained_slot"] = slot
+        pool_row = pool["pair_id"].eq(pid) & pool["order"].eq(order)
+        pool.loc[pool_row, "target_probs"] = pd.Series(
+            [np.array([1.0, 0.0, 0.0])], index=pool.index[pool_row]
+        )
+    soft = build_swapavg_table(pool, teacher, hard=False).set_index(["pair_id", "order"])
+    np.testing.assert_allclose(soft.loc[("p01", "XY"), "target_probs"], [0.65, 0.35, 0], atol=1e-9)
+    np.testing.assert_allclose(soft.loc[("p01", "YX"), "target_probs"], [0.35, 0.65, 0], atol=1e-9)
+    hard = build_swapavg_table(pool, teacher, hard=True).set_index(["pair_id", "order"])
+    assert list(hard.loc[("p01", "XY"), "target_probs"]) == [1, 0, 0]
+    assert list(hard.loc[("p01", "YX"), "target_probs"]) == [0, 1, 0]
+    # p00 gives the same slot probabilities in both orders: p_x = p_y, so TIE in both orders.
+    assert all(list(hard.loc[("p00", o), "target_probs"]) == [0, 0, 1] for o in ("XY", "YX"))
+    base = build_soft_table(pool, teacher, 1.0)
+    assert soft.reset_index()[["pair_id", "order"]].equals(base[["pair_id", "order"]])
 
 
 def test_within_confidence_measures_certainty_without_content_averaging(inputs):
@@ -245,7 +278,7 @@ def tiny_trainer(inputs, monkeypatch):
     return trainer
 
 
-@pytest.mark.parametrize("condition", ["soft-t2", "swapfilter"])
+@pytest.mark.parametrize("condition", ["soft-t2", "swapfilter", "swapavg-soft", "swapavg-hard"])
 def test_tiny_train_resume_reload_and_all_eval_splits(inputs, tiny_trainer, condition):
     from safetensors.torch import load_file
 

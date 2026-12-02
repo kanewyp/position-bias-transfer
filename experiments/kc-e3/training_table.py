@@ -16,9 +16,9 @@ from collections.abc import Iterable, Sequence
 import numpy as np
 import pandas as pd
 
-from confidence import LP_COLUMNS, restricted_slot_probs
+from confidence import LP_COLUMNS, restricted_slot_probs, teacher_confidence
 from posbias import metrics
-from posbias.core import ORDERS, Slot
+from posbias.core import ORDERS, Content, Slot, to_content
 
 SLOT_ORDER = (Slot.FIRST, Slot.SECOND, Slot.TIE)  # index 0/1/2 of target_probs
 REQUIRED_COLUMNS = [
@@ -172,6 +172,39 @@ def build_soft_table(pool: pd.DataFrame, teacher: pd.DataFrame, temperature: flo
     out["treated"] = False
     validate_table(out)
     return out
+
+
+def build_swapavg_table(pool: pd.DataFrame, teacher: pd.DataFrame, hard: bool) -> pd.DataFrame:
+    """SwapAvg (docs/decisions.md 2026-12-02): Soft(T=1) targets averaged over the two orders.
+
+    Per pair, p_x / p_y / p_tie are the teacher's T = 1 restricted probabilities averaged in content
+    space (confidence.teacher_confidence, §11.3); each presentation gets them back in its own slots.
+    The label position bias is therefore 0 by construction. Pairs, row order, tau = 1 and every
+    other column are those of Soft-T1, so SwapAvg-soft differs from it only by the averaging.
+
+    hard = True: one-hot of the averaged argmax, taken in CONTENT space. An exact p_x = p_y draw
+    becomes TIE; an argmax over slots would turn it into FIRST in both orders."""
+    table = build_soft_table(pool, teacher, 1.0)  # runs every key / score / verdict check
+    used = teacher.loc[teacher["pair_id"].isin(set(pool["pair_id"]))]
+    content = teacher_confidence(used).set_index("pair_id")[["p_x", "p_y", "p_tie"]]
+    names = (str(Content.X), str(Content.Y), str(Content.TIE))
+    probs = content.to_numpy(dtype=float)
+    if hard:
+        best = probs.argmax(axis=1)
+        draw = np.isclose(probs[:, 0], probs[:, 1], rtol=0, atol=1e-9) & (best != 2)
+        probs = np.eye(3)[np.where(draw, 2, best)]
+    lookup = {
+        pid: dict(zip(names, row, strict=True))
+        for pid, row in zip(content.index, probs, strict=True)
+    }
+    table["target_probs"] = [
+        np.array([lookup[pid][str(to_content(slot, order))] for slot in SLOT_ORDER])
+        for pid, order in zip(table["pair_id"], table["order"], strict=True)
+    ]
+    validate_table(table)
+    if hard:
+        assert_one_hot(table)
+    return table
 
 
 def target_stats(table: pd.DataFrame) -> dict[str, float]:

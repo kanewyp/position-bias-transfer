@@ -52,6 +52,28 @@ abstract leaves open. Full rules: BUILD_GUIDE.md §3; metric definitions: writeu
 | D12 | Arena scope | single-turn, decisive human votes only |
 
 ## Log (newest first; one line each: date - decision - why)
+- 2026-12-02 - Final additions, 18 runs (experiments/kw-final-runs/), written BEFORE any of them was trained:
+  - E3 `swapavg-soft` and `swapavg-hard`, s0-s2 (new conditions; Soft(T) itself stays per-order, never
+    averaged): the teacher's T = 1 A/B/C probabilities averaged over the two orders by response, then
+    given back in each presentation's slots. Same 8,000 pairs, row order, tau and budget as Soft-T1 /
+    Text. hard = one-hot argmax in content space; an exact x = y draw (2 pairs) becomes TIE. Why: H2 (label
+    format) and H3 (removing position-driven labels) become one format x averaging design.
+  - Rule, on test, for each format (soft: vs Soft-T1; hard: vs Text): averaging "reduces position bias at
+    matched agreement" if the matched-agreement rule says matched and the 95% paired CIs of both
+    d|B_pos| and dF_flip lie below 0. Both formats are reported whatever the outcome; seed SDs are shown
+    next to every interval. Comparisons with SwapFilter and the Teacher are secondary; val and OOD are
+    reported with the same rule.
+  - E2 `dir-q12.5` and `dir-q37.5`, s0-s5, directional only: 0/12.5/25/37.5/50% is an even grid below the
+    ceiling. Reverses 2026-12-01 "not run". Without noise runs there is no E_pos at these doses; H1's
+    frozen criteria and verdict are unchanged. Prediction from Gold (analyze.py, nothing fitted to E2),
+    test: B_pos +0.195 and +0.748; mean position log-odds +0.347 and +0.944. Report observed next to
+    predicted with seed SDs. Allowed claim if it fits: "rises with the dose and is approximately linear
+    before saturation". Not allowed: "proved linear" or "better than a straight line" (2q differs from the
+    prediction by at most 0.055, about two seed-level standard errors at best).
+  - Post-hoc CPU analyses of saved runs: Offset and TwoPass baselines, the E2 prediction at the four old
+    doses. Labelled exploratory. "Below its teacher" is worded as "the single-pass teacher", because
+    the TwoPass teacher has higher agreement (test A_half 0.673 vs SwapFilter 0.642).
+  - Seed counts: E3 stays at three per recipe; not extended to six (main E3 effects exceed seed noise).
 - 2026-12-01 - E3 within-order confidence control (`strat-within-swapsize`, s0-s2, val/test/OOD;
   reports/e3_within_confidence_three_seed.md) is part of E3: on test it behaves like the random
   subset (A 0.609, B_pos 0.256, F_flip 0.361); SwapFilter is matched to it on val, test and OOD
