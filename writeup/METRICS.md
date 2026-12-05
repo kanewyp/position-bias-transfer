@@ -80,6 +80,8 @@ $$B_{\text{pos}} = \frac{\#\text{FIRST} - \#\text{SECOND}}{\#\text{presentations
   B_pos = 0, although every verdict is position-driven. E2's noise students show this: their mean is
   ≈ 0, but each seed leans strongly in a random direction.
 - **Ties dilute it.** A judge that answers TIE often looks less biased.
+- **Exact verdict ties go to FIRST.** In bf16, lp_A can equal lp_B exactly, and greedy decoding then
+  says FIRST. This inflates B_pos most for judges with small margins (E1 §6, E2 §6, E3 §5.6).
 
 ### Why this is acceptable here
 
@@ -133,10 +135,15 @@ $$F_{\text{flip}} = \frac{\#\text{pairs whose chosen response changes when swapp
 $$A = \frac{\#\text{verdicts that pick the human winner}}{2 \times \#\text{pairs with a decisive human vote}}$$
 
 - *Ties and invalid outputs:* TIE and INVALID verdicts count as wrong.
-- *Why position cannot raise it:* averaged over both orders, the human winner sits in slot 1
-  exactly once, so a slot preference cannot raise A.
-- *Consequence:* a pure "always FIRST" judge scores **exactly 0.5**, because it is right in exactly
-  one of the two orders.
+- *What position earns:* averaged over both orders, the human winner sits in slot 1 exactly once, so a
+  pair decided by the slot (FF or SS) scores exactly ½ whichever response is better.
+- *Consequence:* a pure "always FIRST" judge scores **exactly 0.5**. A slot preference cannot lift A
+  above 0.5; it pulls a skilled judge towards 0.5 (and could lift a judge that is worse than chance).
+
+**A_first / A_second (diagnostic).** A restricted to the presentations where the human-preferred
+response is shown first / second. A is their mean. Without ties their gap equals B_pos, so they add no
+new evidence, but they state the bias in accuracy terms: Text agrees with humans 74.8% of the time
+when the right answer is first and 45.8% when it is second (E1 §5.3).
 
 ### How to read it
 
@@ -194,6 +201,36 @@ Coverage is **not a quality score**; it checks that two models are comparable.
 | Correctness | **A** (always FIRST → 0.5) |
 | Direction / consistency | **B_pos**, **F_flip** (always FIRST → +1, 1) |
 | Why it abstains | one-sided ties still move **B_pos** (±½); the matching rule (§8) lets a model abstain at most 3 points more than its reference |
+
+---
+
+## Worked example: twenty pairs, scored by hand
+
+A judge sees 20 pairs in both orders, and the human prefers *x* in all of them. The first letter is
+the verdict when *x* is shown first, the second when *y* is shown first (T = TIE). The numbers in the
+last five columns are **totals over the pairs in that row**.
+
+| Pattern | Pairs | Response picked | B_pos | Flips | Decisive in both | A | A½ |
+|---|---:|---|---:|---:|---:|---:|---:|
+| FS | 9 | *x*, *x* | 0 | 0 | 9 | 9 | 9 |
+| SF | 2 | *y*, *y* | 0 | 0 | 2 | 0 | 0 |
+| FF | 3 | *x*, *y* | +3 | 3 | 3 | 1½ | 1½ |
+| SS | 1 | *y*, *x* | −1 | 1 | 1 | ½ | ½ |
+| FT | 1 | *x*, tie | +½ | — | 0 | ½ | ¾ |
+| TF | 1 | tie, *y* | +½ | — | 0 | 0 | ¼ |
+| ST | 1 | *y*, tie | −½ | — | 0 | 0 | ¼ |
+| TS | 1 | tie, *x* | −½ | — | 0 | ½ | ¾ |
+| TT | 1 | tie, tie | 0 | — | 0 | 0 | ½ |
+| **Total** | **20** | | **2** | **4** | **15** | **12** | **13½** |
+| **Divide by** | | | 20 pairs | 15 decisive pairs | 20 pairs | 20 pairs | 20 pairs |
+| **Metric** | | | **B_pos = 0.10** | **F_flip = 0.267** | **coverage = 0.75** | **A = 0.60** | **A½ = 0.675** |
+
+- *A and A½:* each of a pair's two verdicts is worth half a pair. A tie earns 0 in A and half credit
+  in A½ (used in §8).
+- *FF and SS:* they cancel in B_pos (+3 − 1) but add up in F_flip (3 + 1). Each earns A = ½ whichever
+  response the human prefers, so following the slot earns only the no-skill score.
+- *One-sided ties (FT, TF, ST, TS):* invisible to F_flip, but they move B_pos by ±½ and lower
+  coverage.
 
 ---
 
@@ -318,7 +355,13 @@ convention.
 | SwapFilter vs Random | matched | matched | matched |
 | SwapFilter vs Stratified | matched | matched | matched |
 | SwapFilter vs Within-order | matched | matched | matched |
-| SwapFilter vs Teacher | **matched, less biased** (Δ\|B_pos\| −0.176) | **matched, less biased** (−0.169) | inconclusive (less biased, −0.056) |
+| SwapAvg-soft vs Soft-T1 | **matched, less biased** (Δ\|B_pos\| −0.234) | matched, less biased (−0.223) | matched, less biased (−0.124) |
+| SwapAvg-hard vs Text | **matched, less biased** (−0.247) | matched, less biased (−0.232) | matched, less biased (−0.116) |
+| SwapAvg-soft vs SwapFilter | matched | matched | abstains more |
+| SwapAvg-hard vs SwapFilter | matched | matched | abstains more |
+| SwapFilter vs Teacher | **matched, less biased** (Δ\|B_pos\| −0.176) | **matched, less biased** (−0.169) | inconclusive (less biased, −0.056, borderline) |
+| SwapAvg-hard vs Teacher | **matched, less biased** (−0.180) | matched, less biased (−0.181) | inconclusive (less biased, −0.075) |
+| SwapAvg-soft vs Teacher | **matched, less biased** (−0.176) | matched, less biased (−0.178) | inconclusive (less biased, −0.078) |
 | Stratified vs Teacher | matched, less biased (−0.159) | matched, less biased (−0.157) | inconclusive |
 | Text vs Teacher | **inferior** (ΔA½ −0.029) | inconclusive | inconclusive |
 | Soft-T4 vs Teacher | inconclusive | matched, *more* biased (+0.047) | inconclusive |
@@ -327,4 +370,7 @@ convention.
 - *Source:* `experiments/js-e3-analysis/step5_outputs/table4_matched_agreement.md` (vs the Teacher) and `e3_results_report.md` §5
   (SwapFilter vs controls); rule implemented once as `posbias.metrics.matched_agreement`.
 - *Within-order:* `reports/e3_within_confidence_three_seed.md`.
+- *SwapAvg:* `reports/final_runs.md` (`experiments/kw-final-runs/analyze.py`).
+- *"Abstains more":* SwapFilter never abstains (coverage 1.000), so a judge that ties on 3% or more of
+  MT-Bench pairs fails the guard against it, whatever its agreement.
 - *OOD verdicts against the teacher:* inconclusive because MT-Bench has only 80 prompt clusters.

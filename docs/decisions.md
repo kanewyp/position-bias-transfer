@@ -52,6 +52,21 @@ abstract leaves open. Full rules: BUILD_GUIDE.md §3; metric definitions: writeu
 | D12 | Arena scope | single-turn, decisive human votes only |
 
 ## Log (newest first; one line each: date - decision - why)
+- 2026-12-03 - Outcome of the 18 final runs (reports/final_runs.md; all at b9ac4bf, 500 steps, no fallbacks):
+  - SwapAvg: the 2026-12-02 rule is met for both formats on test, and also on val and OOD. Soft vs
+    Soft-T1: matched, d|B_pos| -0.234, dF_flip -0.238. Hard vs Text: matched, -0.247, -0.265. SwapAvg and
+    SwapFilter are not separated at seed level on val and test (OOD: SwapAvg-hard A_half 0.010 lower, seed-t
+    [-0.019, -0.001]); agreement with the teacher is inconclusive on OOD.
+  - New doses vs the logged predictions (test): B_pos 12.5% +0.216 (predicted +0.195) and 37.5% +0.871
+    (predicted +0.748, outside the seed-t interval [+0.805, +0.936]: under-predicted). Position log-odds
+    +0.318 and +0.884 (predicted +0.347 and +0.944, inside). Claim used: the position log-odds rise
+    approximately linearly below saturation; greedy B_pos accelerates and then saturates.
+  - Post-hoc exact-tie check (final_runs.md, Diagnostics): ties (greedy says FIRST) raise the observed B_pos
+    of the dir students by 0.04-0.06 below q = 50% and SwapAvg-soft's by 0.03; no verdict changes. The
+    student's ~2x greedy B_pos at low dose is mostly argmax on uncertain pairs, not over-learning.
+  - collect_e2.py and decompose.py keep the four frozen doses, so H1's slope and verdict are unchanged.
+  - H2 wording is "no difference detected", not "tight null": the same-seed t interval of Soft-T4 - Text
+    B_pos on test is [-0.139, +0.120].
 - 2026-12-02 - Final additions, 18 runs (experiments/kw-final-runs/), written BEFORE any of them was trained:
   - E3 `swapavg-soft` and `swapavg-hard`, s0-s2 (new conditions; Soft(T) itself stays per-order, never
     averaged): the teacher's T = 1 A/B/C probabilities averaged over the two orders by response, then

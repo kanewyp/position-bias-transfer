@@ -9,9 +9,9 @@
 
 1. **一个能被记住的结论。** 课程要求报告“直接回答研究问题”。全文围绕这一句展开：
    > Distilling a position-biased 7B judge into a 1.5B student transmits the bias in full; the bias
-   > is caused by the teacher's labels, and filtering out the teacher's position-driven labels yields
-   > a student that matches the teacher's agreement while being far less position-biased and 3.5×
-   > cheaper to run. Soft (logit) distillation does not help.
+   > is caused by the teacher's labels, and removing the position signal from those labels (by filtering
+   > or by averaging over both orders) yields a student that matches the single-pass teacher's agreement
+   > while being far less position-biased and 3.5× faster to run. We detect no benefit from soft labels alone.
 2. **对照摘要阅读。** 课程写明 “The final report is read against the agreed plan”。摘要承诺的
    每一项（E1–E5、H1–H3、frontier）都要有明确的答案，见本指南 §A 的对照表。
 3. **评估方法是重头戏。** 评分里 “Evaluation methodology: justification and limits” 占 20%，
@@ -24,15 +24,17 @@
 |---|---|---|
 | E1：偏差被传递、放大还是削弱 | 完全传递；分布内放大（中等证据） | E1 §4, §6, §7 |
 | H1：标签偏差越大，学生偏差单调越大 | 支持 | E2 §4, §5, §7 |
-| H2：text 与 logit 蒸馏不同，低置信时尤甚 | 不支持（紧的零结果） | E3 §4 (H2), §5.1 |
+| H2：text 与 logit 蒸馏不同，低置信时尤甚 | 不支持（未检测到差异；3 个 seed 不能排除中等效应） | E3 §4 (H2), §5.2 |
 | H3：swap-consistency 过滤在匹配一致率下降低顺序不一致 | 支持（test、val、OOD 都匹配） | E3 §4 (H3), §6 |
-| Frontier：学生在匹配一致率下低于老师 | 分布内支持；OOD 证据不足 | E3 §4 (frontier), §6；METRICS §8 |
+| SwapAvg（后加，规则在训练前写入 decisions.md） | 软、硬两种格式都满足规则（test、val、OOD） | E3 §4 (SwapAvg), §5.6 |
+| Frontier：学生在匹配一致率下低于（单次判断的）老师 | 分布内支持；OOD 证据不足 | E3 §4 (frontier), §6；METRICS §8 |
 | E4：吞吐与成本 | 快 3.5×，便宜 71% | E4 §4, §5 |
 | E5：MT-Bench 复现 | 因果与方案层结论复现；依赖小差距的结论不复现 | E5 §4, §5 |
-| 摘要中的 “clean negative result” 选项 | H2 就是干净的负结果，正面写出来 | E3 §5.1 |
+| 摘要中的 “clean negative result” 选项 | H2 就是干净的负结果，正面写出来 | E3 §5.2 |
 
 超出原计划的加强项要作为贡献写出：Gold 和 E2 各 6 个 seed、within-order 置信度对照、对数几率分解
-（E2 §3）、v2 匹配规则下的三档判定（METRICS §8）。
+（E2 §3）、v2 匹配规则下的三档判定（METRICS §8）、SwapAvg 的“格式 × 平均”设计（E3 §3）、E2 的 12.5% 与
+37.5% 剂量及事先记录的预测（E2 §4）。
 
 ## B. 页面预算（目标 7.5 页正文）
 
@@ -60,7 +62,7 @@
 - **结构：** 问题（1 句）→ 方法（2 句）→ 4 个数字结论 → 意义（1 句）。
 - **必须出现的数字：**
   - T = +0.074 [+0.060, +0.088]（E1 §4）；
-  - E2 低剂量约 2× 放大（E2 §5.2）；
+  - E2 低剂量时贪心 B_pos 约为标签偏差的 2 倍（E2 §5.2，不要写成“学了两倍”）；
   - SwapFilter 与老师一致率匹配、|B_pos| 低 0.18（E3 §4 frontier 表）；
   - 3.5× 吞吐、71% 成本下降（E4 §5）。
 - **素材：** README “Answers to the research questions” 表。
@@ -72,10 +74,10 @@
   E5 OOD）。配一张方法图（见 §D Figure 1）。
 - **段 3 贡献列表（4–5 条，每条一句、可验证）：**
   1. 偏差分解：学生继承老师 133% 的标签诱导偏差（E1 §5）。
-  2. 因果剂量-反应 + 对数几率分解：方向性标签偏差导致学生偏差，约 2× 放大；贪心饱和掩盖了位置偏移持续增长
+  2. 因果剂量-反应 + 对数几率分解：方向性标签偏差足以导致学生偏差；低剂量时贪心 B_pos 约为标签的 2 倍，主要来自不确定题上的 argmax（E2 §5.2）；贪心饱和掩盖了位置偏移持续增长
      而内容判断基本保留（E2 §5）。
-  3. 配方比较：soft 标签无效（零结果）；swap-consistency 过滤在匹配一致率下去除大部分偏差，且不是数据量或
-     难度造成的（E3 §5）。
+  3. 配方比较：单独换成 soft 标签未检测到好处；去掉位置信号（SwapFilter 过滤或 SwapAvg 平均）在匹配一致率下
+     去除大部分偏差，软硬标签都成立，数据量解释不了，难度也不是主因（E3 §5）。
   4. 一个能处理裁判弃权（TIE）的匹配一致率准则和互补指标体系（METRICS §7–§8）。
   5. 成本：蒸馏裁判 3.5× 更快，去偏配方推理零额外成本（E4 §5）。
 - **real-world impact：** 谁会用：做模型评测和自动评审的团队；结论可直接操作——“蒸馏前先按顺序一致性过滤
@@ -96,6 +98,7 @@
 - **4.2 老师与学生：** Qwen2.5-7B-Instruct（vLLM，冻结）→ Qwen2.5-1.5B-Instruct + LoRA（r = 16，7 个投影层）。
 - **4.3 训练目标：**
   - Text：老师判决的 one-hot；
+  - SwapAvg：老师两种顺序的 T = 1 概率按回答平均后作为标签（soft 或 one-hot，E3 §3）；
   - Soft(T)：A/B/C 概率在温度 T 下的分布，损失 T²·KL，只在判决位置（docs/decisions.md “Text vs logit”）。
 - **4.4 偏差注入（E2）：** 定向 vs 等量噪声的构造表，直接用 E2 §3 的表。
 - **4.5 训练配方（E3）：** E3 §3 的配方表；SwapFilter 的定义；两个难度对照的区别（E3 §3 “Why two difficulty controls”）。
@@ -119,13 +122,16 @@
 - **6.2 E2 — 标签偏差是原因（H1）。**
   - 图 3（三联图）：(a) 贪心 B_pos vs q，含 y = 1 天花板和 y = label-B_pos 参考线；(b) 位置偏移（logits）；
     (c) 内容 AUC。数据：`reports/e2.md`。
-  - 正文要点：E2 §5 第 1–3 点；“饱和是指标的天花板而非模型的”是最值得写的洞见。
+  - 12.5% 和 37.5% 只有 dir，没有 noise；图中可同时画 Gold 预测曲线，并写明 37.5% 的 B_pos 被低估（E2 §4）。
+  - 正文按 E2 §5 的三个阶段写：阶段 1 第 1–3 点（方向而非错误；快速上升到饱和；一致率代价），阶段 2 第 5–6 点
+    （饱和是指标的天花板而非模型的，这是最值得写的洞见），阶段 3 第 8–9 点（位置 log-odds 近似线性，贪心 B_pos 先加速再饱和）。
 - **6.3 E3 — 哪种配方有效（H2、H3、frontier）。**
   - 表 2 = E3 §4 配方表（含 label B_pos 列，体现“学生偏差跟随标签偏差”）。
   - H3 结论用 E3 §4 的 H3 表，正文只写 vs Text、Random、Within-order 三行。
   - 图 4 = 匹配一致率森林图（`experiments/js-e3-analysis/step5_outputs/fig4_matched_agreement.png`），
     或 frontier 散点图（fig3）。二选一放正文，另一张放附录。
-  - H2 零结果用一句话加区间（E3 §4 H2），不要淡化：课程明确奖励干净的负结果。
+  - SwapAvg：放 E3 §4 的 2 × 2 表和两行主对比；写明规则在训练前记录，不要给 SwapAvg 和 SwapFilter 排名。
+  - H2 零结果用一句话加区间（E3 §4 H2），不要淡化，也不要写成 “tight null”（E3 §5.2）。
 - **6.4 E5 — 分布外复现。**
   - 把 E5 §4 评分表压缩成 6–8 行放正文；完整版放附录。
 - **跨实验统一图（强烈推荐）：** 训练标签 B_pos vs 学生 B_pos 散点，E2 的定向点 + E3 的配方点（数据：E2 §4、
@@ -152,8 +158,8 @@
 | 项目 | 数值 | 来源 |
 |---|---|---|
 | 单次训练（500 步） | 1.7–1.9 GPU 小时 | E4 §4；各 run 的 `train_config.json` |
-| 全部训练（78 个 run） | 141.4 GPU 小时（E1 16.7 / E2 87.7 / E3 37.0） | run 日志汇总 |
-| 全部评测（192 个评测单元） | 20.9 GPU 小时 | 各评测 `config.json` |
+| 全部训练（96 个 run） | 174.7 GPU 小时（E1 16.7 / E2 109.9 / E3 48.1；其中最后 18 个 run 33.3） | 各 run 的 `train_config.json` 汇总 |
+| 全部评测（234 个评测单元） | 24.8 GPU 小时 | 各评测 `config.json` |
 | 老师打标签（估计） | ≈ 1.3 GPU 小时 | E4 §4 |
 | 训练峰值显存 | 4.45 GB（L4 共 24 GB） | `train_log.jsonl` 的 `peak_mem_gb` |
 | 推理吞吐 | 老师 5.1 / 学生 17.9 判决每秒 | E4 §4 |
@@ -172,15 +178,15 @@
 - **威胁效度（按重要性排序）：**
   1. 单一设置：一个老师、一个学生族、一个 prompt、8,000 个训练 pair（README “Cross-cutting limitations”）。
   2. seed 数：E3 每配方 3 个，老师单次运行（E3 §8）。
-  3. 标签质量与偏差同时变化：SwapFilter 的标签也更准确（E3 §8）。
-  4. E2 是最坏情况：内容无关的捷径，给的是上界（E2 §8）。
+  3. 标签质量与偏差同时变化：SwapFilter 和 SwapAvg 的标签也更准确（E3 §8）。
+  4. E2 接近最坏情况（内容无关的捷径），但不是证明过的上界（E2 §8）。
   5. OOD 只有 80 个 prompt 聚类（E5 §8）。
   6. 区间未做多重比较校正。
 - **失败案例：** soft 标签无效；放大效应在 OOD 消失；原难度对照被混杂（E3 §3）。
 
 ### 10. Conclusion and future work（约 0.25 页）
 - 结论 3 句：对应摘要的研究问题。
-- 未来工作取自 README “Future work”：更密的低剂量网格、只取双顺序都明确的 within-order 对照、老师的强制选择评估、
+- 未来工作取自 README “Future work”：新剂量的 noise 对照、更多 E3 seed、只取双顺序都明确的 within-order 对照、老师的强制选择评估、
   合并 LoRA 部署、针对难度的标签污染。另加：其他偏差（冗长偏好、自我偏好）和更多模型族。
 
 ### 11. Contribution statement（每人 1–2 句）
@@ -202,6 +208,7 @@
 - E2 逐 seed E_pos 与对数几率表（`reports/e2.md`）；
 - E3 完整配方表、温度选择、置信度交互、稳健性检查（`experiments/js-e3-analysis/step5_outputs/` 表 1–5，图 1–6）；
 - E3 within-order 对照（`reports/e3_within_confidence_three_seed.md`）；
+- SwapAvg、新剂量、Offset / TwoPass 基线的完整表（`reports/final_runs.md`）；
 - E4 完整计时表与回本计算（E4 §4）；
 - E5 完整评分表与 OOD 表（E5 §4）；
 - 指标的完整定义（METRICS §2–§6）。
@@ -212,9 +219,10 @@
 |---|---|---|---|
 | Fig 1 | 方法示意图：双顺序 → 老师判决 → 标签（Text / Soft / SwapFilter / E2 污染）→ 学生 → 双顺序评测 | **需绘制** | E1 §3、E2 §3、E3 §3 |
 | Fig 2 | E1 分解柱状图（Base / Gold / Text / Teacher 的 B_pos，带逐 seed 点） | **需绘制** | `reports/e1.md` |
-| Fig 3 | E2 三联图（B_pos、位置偏移、内容 AUC vs q，带逐 seed 点） | **需绘制** | `reports/e2.md`、`reports/logit_decomposition_test.json` |
-| Fig 4 | E3 匹配一致率森林图或 frontier 散点 | 已有 | `step5_outputs/fig4_*`、`fig3_*` |
-| Fig 5 | 跨实验：标签 B_pos vs 学生 B_pos | **需绘制** | E2 §4、E3 §4 |
+| Fig 3 | E2 三联图（B_pos、位置偏移、内容 AUC vs q，带逐 seed 点） | **需绘制** | `reports/e2.md`、`reports/logit_decomposition_test.json`；dir 全部剂量用 `reports/final_runs.json` 的 `curve` |
+| Fig 4 | E3 匹配一致率森林图或 frontier 散点 | 已有，但**不含 SwapAvg**，需补画（`reports/final_runs.json`） | `step5_outputs/fig4_*`、`fig3_*` |
+| Fig 5 | 跨实验：标签 B_pos vs 学生 B_pos（E2 全部 dir 剂量 + E3 全部配方） | **需绘制** | E2 §4、E3 §4；`reports/final_runs.json` |
+| Fig 6 | E3 格式 × 平均的 2 × 2（Text / Soft-T1 / SwapAvg-hard / SwapAvg-soft，带 seed 点） | **需绘制** | E3 §4；`reports/final_runs.json` 的 `design` |
 | Tab 1 | E1 主表 | 已有 | E1 §4 |
 | Tab 2 | E3 配方 + H3 | 已有 | E3 §4 |
 | Tab 3 | 成本 | 已有 | E4 §4 + 本指南 §8 |
@@ -228,7 +236,7 @@
 |---|---|---|---|
 | 1 | 汇总各成员 GCP 账单，得到总花费 | 每位成员 | 课程要求“total credits spent”和“how you spent them” |
 | 2 | 根目录 README 增加“每个主要图表的复现命令”和“哪些结果需要 GPU” | 1 人 | 课程对代码的硬性要求；命令可直接取自 E1–E5 各自的 §9 |
-| 3 | 绘制 Fig 1、2、3、5 | 1–2 人 | 见 §D |
+| 3 | 绘制 Fig 1、2、3、5、6，并重画含 SwapAvg 的 Fig 4 | 1–2 人 | 见 §D |
 | 4 | 单请求延迟（可选，约 15 分钟 L4，< $0.5） | 1 人 | 否则在 §8 写明只测了批量吞吐 |
 | 5 | 核对相关工作的引用信息 | 1 人 | §3 |
 | 6 | 贡献声明与 AI 使用声明 | 全员 | §11、§12 |
@@ -239,7 +247,7 @@
 - [ ] 每个数字都能在 `writeup/` 或 `reports/` 找到来源；正文和表格的同一数字完全一致。
 - [ ] 每个效应同时报区间和 seed 信息；明确区间只覆盖样本噪声。
 - [ ] 遵守 E1 §7 “Do not claim” 和 E5 §7 “In distribution only” 的措辞边界。
-- [ ] 探索性分析（E2 对数几率分解、E1 seed-aware 区间、within-order 对照）标为 exploratory / supplementary。
+- [ ] 探索性分析（E2 对数几率分解、E2 的 Gold 预测、Offset / TwoPass、E1 seed-aware 区间、within-order 对照）标为 exploratory / supplementary。
 - [ ] 所有图有坐标轴单位和误差线或 seed 点。
 - [ ] 计算与成本节包含：训练时间、推理吞吐（及延迟或其缺失的说明）、显存、总花费、部署成本及假设。
 - [ ] 讨论了裁判偏差、污染和方差（课程点名要求）。

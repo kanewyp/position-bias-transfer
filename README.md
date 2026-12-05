@@ -6,6 +6,8 @@ student transmits, amplifies or attenuates **position bias**, and whether a bias
 (swap-consistency filtering) places the student below its teacher on a capability-vs-bias frontier
 at matched human agreement.
 
+**Results:** [writeup/README.md](writeup/README.md) (answers, one file per experiment, limitations).
+
 ## Start here (10 minutes)
 ```bash
 uv sync --extra dev --extra ml     # laptop (CPU torch is fine)
@@ -63,8 +65,9 @@ tests/              tests for src/ only
 ## Naming
 - Branches `<initials>/<topic>` (e.g. `yw/e2-corruption`). Experiment folders `<initials>-<topic>`.
 - Experiments `e1`..`e5`. Conditions: `base`, `teacher`, `gold`, `text`, `soft-t1|t2|t4`,
-  `dir-q25|q50|q75|q100`, `noise-q25|...`, `swapfilter`, `rand-swapsize`, `strat-swapsize`.
-  Seeds `s0`, `s1`, `s2`. Splits `train`, `val`, `test`, `ood`.
+  `dir-q12.5|q25|q37.5|q50|q75|q100`, `noise-q25|q50|q75|q100`, `swapfilter`, `rand-swapsize`,
+  `strat-swapsize`, `strat-within-swapsize`, `swapavg-soft`, `swapavg-hard`.
+  Seeds `s0`, `s1`, `s2` (E1 Gold and E2 up to `s5`). Splits `train`, `val`, `test`, `ood`.
 - Columns: `pair_id`, `prompt_id`, `order` (XY/YX), `human_label` (X/Y/TIE),
   `greedy_slot`/`constrained_slot` (FIRST/SECOND/TIE/INVALID), `lp_a`/`lp_b`/`lp_c`.
 

@@ -1,5 +1,8 @@
 # Final runs: SwapAvg (E3) and two low E2 doses
 
+**Status: done (2026-12-03).** All 18 runs finished at commit b9ac4bf. Results: `reports/final_runs.md`;
+interpretation: `writeup/E2.md` and `writeup/E3.md`. Raw runs (no adapters needed): the rsync below.
+
 18 training runs over five VMs. What and why, and the decision rules fixed in advance:
 `docs/decisions.md`, 2026-12-02.
 
@@ -33,8 +36,11 @@ bash experiments/kw-final-runs/run_group.sh --group N               # train, eva
 for e in e1 e2 e3; do
   gcloud storage rsync -r --exclude='(^|.*/)(adapter|resume)/.*' gs://fme-team-bucket/runs/$e runs/$e
 done
-uv run python experiments/kw-final-runs/analyze.py    # writes reports/final_runs.{json,md}
+uv run python experiments/kw-final-runs/analyze.py    # writes reports/final_runs.{json,md} and _per_run.csv
 ```
+
+If `gcloud storage rsync` hangs (seen from WSL), run it as a single process:
+`export CLOUDSDK_STORAGE_PROCESS_COUNT=1 CLOUDSDK_STORAGE_THREAD_COUNT=8`.
 
 It also works before the new runs exist (missing conditions are listed at the top).
 
