@@ -8,7 +8,7 @@ reference, and two writing guides that map the course requirements onto these fi
 | File | Content | Headline |
 |---|---|---|
 | [REPORT_GUIDE.md](REPORT_GUIDE.md) | Section-by-section plan for the final report (in Chinese) | which file and section feeds each part of the NeurIPS-format report, the page budget, and what is still missing |
-| [PRESENTATION_GUIDE.md](PRESENTATION_GUIDE.md) | Slide-by-slide plan for the presentation (in Chinese) | 12 slides in 10 minutes, speakers, figures and a Q&A preparation sheet |
+| [PRESENTATION_GUIDE.md](PRESENTATION_GUIDE.md) | Slide-by-slide plan for the presentation (in Chinese) | 11 slides in 8 minutes for one speaker, focused on metrics, hypotheses and E1–E3; figures, English talking points and a Q&A sheet |
 | [METRICS.md](METRICS.md) | Definitions of B_pos, F_flip, A / A½, coverage, T and the matched-agreement rule | how each metric isolates what it measures, and how the metrics cover each other's blind spots |
 | [E1.md](E1.md) | Bias decomposition: Base / Gold / Text / Teacher | the student inherits all of the teacher's position bias and amplifies it in distribution (T = +0.074, moderate evidence) |
 | [E2.md](E2.md) | Label-corruption dose–response (H1) | directional label bias causes student bias (greedy B_pos ≈ 2× the label bias at low dose); matched noise does not; below saturation the position log-odds rise approximately linearly |
