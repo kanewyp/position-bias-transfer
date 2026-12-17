@@ -394,6 +394,11 @@ def csv_text(rows, fields):
     return buffer.getvalue()
 
 
+def same_text(saved, expected):
+    """Byte equality up to line endings."""
+    return saved.replace(b"\r\n", b"\n") == expected.replace(b"\r\n", b"\n")
+
+
 def render(n_boot, seed):
     primary, sensitivity = analyze(n_boot, seed)
     positions = frontier(primary)
@@ -421,7 +426,8 @@ def main():
         path = OUTPUT / name
         payload = content.encode("utf-8")
         if args.check:
-            if not path.is_file() or path.read_bytes() != payload:
+            # Git checks these files out with LF (.gitattributes); csv writes CRLF.
+            if not path.is_file() or not same_text(path.read_bytes(), payload):
                 parser.exit(1, f"Step 4 content differs or is missing: {path}\n")
         else:
             with path.open("xb") as file:

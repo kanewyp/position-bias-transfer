@@ -111,6 +111,12 @@ class Step4Tests(unittest.TestCase):
         check = next(sensitivity.comparison_rows("val", "B_cond", prof, 10, 0))
         self.assertEqual((check["scope"], check["frontier_improvement"]), ("ROBUSTNESS", ""))
 
+    def test_check_ignores_line_endings_only(self):
+        crlf = sensitivity.csv_text([{"a": 1}], ["a"]).encode()
+        self.assertIn(b"\r\n", crlf)
+        self.assertTrue(sensitivity.same_text(crlf.replace(b"\r\n", b"\n"), crlf))
+        self.assertFalse(sensitivity.same_text(b"a\n2\n", crlf))
+
 
 if __name__ == "__main__":
     unittest.main()

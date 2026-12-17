@@ -51,7 +51,7 @@ Setup (Python 3.11, [uv](https://docs.astral.sh/uv/)):
 
 ```bash
 uv sync --extra dev --extra ml   # laptop / CPU
-make test                        # unit tests (138, < 1 min)
+make test                        # unit tests, < 1 min (the vLLM test is skipped without the GPU extra)
 make demo                        # offline end-to-end run on toy data with a fake judge (seconds)
 ```
 
@@ -64,8 +64,11 @@ verdicts and log-probabilities are attached to the
 ```bash
 make download     # bash scripts/download_artifacts.sh  -> data/ and runs/ (SHA-256 checked)
 make reproduce    # bash scripts/reproduce_cpu.sh       -> regenerates reports/ and E3 outputs
-git status        # expected: no numeric changes (only data-source provenance in E3 outputs)
 ```
+
+The script ends with a diff against the committed results. Expected: no numeric change; only three
+E3 inventory files differ, because they record the local copy instead of the team bucket as data
+source. The E3 figures are kept unless `experiments/e3_analysis/step5_outputs/` is deleted first.
 
 | Report item | Produced by | Output |
 |---|---|---|

@@ -61,7 +61,8 @@ abstract leaves open. Full rules: BUILD_GUIDE.md §3; metric definitions: writeu
   - Frozen data and saved runs (no adapters, no logs) published as v1.0-submission release assets;
     scripts/download_artifacts.sh and scripts/reproduce_cpu.sh recompute every reported number on CPU.
   - Code changes for reproduction only, no change to any result: E3 analysis reads a local mirror
-    (collect_results --local-root now feeds Steps 2-4); run_formal.py --any-commit; run_group.sh NO_UPLOAD=1.
+    (collect_results --local-root now feeds Steps 2-4; step4 --check ignores line endings, as git stores
+    LF); run_formal.py --any-commit; run_group.sh NO_UPLOAD=1.
   - Removed internal planning and team-process docs (report/presentation guides, E3 build plan, team setup,
     quickstart, privacy checklist, agent instructions, pre-results slide deck); still in git history.
 - 2026-12-03 - Outcome of the 18 final runs (reports/final_runs.md; all at b9ac4bf, 500 steps, no fallbacks):

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Recompute every reported number from the saved runs (CPU only, ~15 minutes).
-# Needs data/ and runs/ (bash scripts/download_artifacts.sh). Afterwards `git status` shows what
-# changed; expected: nothing, except provenance columns (data source and paths, not numbers) in
-# experiments/e3_analysis/outputs/ because they record the local copy instead of the team bucket.
+# Needs data/ and runs/ (bash scripts/download_artifacts.sh). Ends with a diff summary against the
+# committed results (line endings ignored). Expected: only baseline_inventory.csv, completeness.csv
+# and summary.md in experiments/e3_analysis/outputs/, whose provenance columns (data source, not
+# numbers) record the local copy instead of the team bucket.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src
@@ -65,6 +66,6 @@ else
   echo "  skip  e4_summarize           ($E4 not downloaded)"
 fi
 
-echo
-git status --short -- reports experiments
+echo "Changes against the committed results (line endings ignored):"
+git -c core.safecrlf=false diff --stat --ignore-cr-at-eol -- reports experiments | tail -n 20
 [ "$failed" = 0 ] && echo "All steps succeeded." || { echo "Some steps failed (logs in $LOGS)."; exit 1; }
