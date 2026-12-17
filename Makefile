@@ -2,10 +2,10 @@
 -include .env
 export
 
-.PHONY: help setup setup-gpu demo demo-real test lint fix push-runs pull-runs
+.PHONY: help setup setup-gpu demo demo-real test lint fix download reproduce push-runs pull-runs
 
 help:
-	@echo "setup | setup-gpu | demo | demo-real | test | lint | fix | push-runs | pull-runs"
+	@echo "setup | setup-gpu | demo | demo-real | test | lint | fix | download | reproduce | push-runs | pull-runs"
 
 setup:
 	uv sync --extra dev --extra ml
@@ -28,6 +28,12 @@ lint:
 fix:
 	uv run ruff format .
 	uv run ruff check --fix .
+
+download:
+	bash scripts/download_artifacts.sh
+
+reproduce:
+	bash scripts/reproduce_cpu.sh
 
 push-runs:
 	@test -n "$(POSBIAS_GCS_BUCKET)" || (echo "set POSBIAS_GCS_BUCKET in .env" && exit 1)

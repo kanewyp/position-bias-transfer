@@ -1,5 +1,9 @@
 # PROJECT_GUIDE.md — Position Bias Transfer in Distilled LLM Judges
 
+> **Status: project plan written before the experiments** (budget, schedule and hypotheses as
+> planned). Kept as the design record; for what was actually run and found, see
+> [`writeup/`](../writeup/README.md) and the dated log in [`decisions.md`](decisions.md).
+>
 > **For:** the team (Yipeng, Jiayao, Kristen, Xichun, Nanshun) and anyone reviewing the repo.
 > **Companion:** [`BUILD_GUIDE.md`](./BUILD_GUIDE.md), the technical implementation guide.
 > Both files use **the same section numbers (§0–§16)**. This guide explains *what and why*; the spec's
@@ -166,7 +170,7 @@ reports/       final figures/tables + the scripts that make them
   out of CPU RAM, recreate only the teacher VM as `g2-standard-8`.
 - **Budget (abstract):** $400–500 team credit ($100 each); estimated ~$114, leaving ~$290 in reserve.
 - **Each person** uses their own GCP project and credits, with GPU quota requested **today**. There's
-  **one shared bucket** for run folders (`make push-runs` / `make pull-runs`). Step-by-step: `docs/TEAM_SETUP.md`.
+  **one shared bucket** for run folders (`make push-runs` / `make pull-runs`).
 - **Cost guards:** an idle VM auto-stops after 60 minutes without GPU use or an SSH connection. Stop VMs
   yourself anyway; disks cost money even while stopped.
 

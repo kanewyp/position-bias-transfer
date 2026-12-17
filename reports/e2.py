@@ -1,7 +1,7 @@
 """Render reports/e2.md from the E2 result files (no model or GPU needed).
 
-Inputs: reports/e2_{test,ood}.json (experiments/nw-e2-corruption/collect_e2.py) and
-reports/logit_decomposition_{test,ood}.json (experiments/kw-logit-decomp/decompose.py).
+Inputs: reports/e2_{test,ood}.json (experiments/e2_label_corruption/collect_e2.py) and
+reports/logit_decomposition_{test,ood}.json (experiments/e2_logit_decomposition/decompose.py).
 
   uv run python reports/e2.py
 """

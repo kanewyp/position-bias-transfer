@@ -367,10 +367,10 @@ convention.
 | Soft-T4 vs Teacher | inconclusive | matched, *more* biased (+0.047) | inconclusive |
 | Random vs Teacher | inconclusive | inconclusive | inconclusive |
 
-- *Source:* `experiments/js-e3-analysis/step5_outputs/table4_matched_agreement.md` (vs the Teacher) and `e3_results_report.md` §5
+- *Source:* `experiments/e3_analysis/step5_outputs/table4_matched_agreement.md` (vs the Teacher) and `e3_results_report.md` §5
   (SwapFilter vs controls); rule implemented once as `posbias.metrics.matched_agreement`.
 - *Within-order:* `reports/e3_within_confidence_three_seed.md`.
-- *SwapAvg:* `reports/final_runs.md` (`experiments/kw-final-runs/analyze.py`).
+- *SwapAvg:* `reports/final_runs.md` (`experiments/final_runs/analyze.py`).
 - *"Abstains more":* SwapFilter never abstains (coverage 1.000), so a judge that ties on 3% or more of
   MT-Bench pairs fails the guard against it, whatever its agreement.
 - *OOD verdicts against the teacher:* inconclusive because MT-Bench has only 80 prompt clusters.

@@ -1,6 +1,6 @@
 """Verdict-only LoRA trainer (BUILD_GUIDE §10), shared by every trained condition.
 
-Copied from experiments/kw-e1/03_train.py (left unchanged) so that E2 and later slices can import
+Copied from experiments/e1_transmission/03_train.py (left unchanged) so that E2 and later slices can import
 it (§4.2). An uninterrupted run follows the same recipe, including 03_train.py's gradient
 scaling (GRAD_SCALING below). Differences from that script:
   - resume restores the LoRA weights (03_train.py restored only optimizer/scheduler/RNG);

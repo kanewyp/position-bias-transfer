@@ -1,43 +1,43 @@
-# E3 补充实验：新 confidence 对照（seed 2）
+# E3 supplementary experiment: within-order confidence control (seed 2)
 
-> 探索性结果；实验记录日期 2026-11-25，报告整理日期 2026-11-29。
+> Exploratory result; experiment logged 2026-11-25, report compiled 2026-11-29.
 
-> 后续更新：[三个 seed 的已核验完整结果](e3_within_confidence_three_seed.md)。本文件保留原 seed 2 日志快照及当时的验证限制。
+> Superseded by the [verified full three-seed results](e3_within_confidence_three_seed.md). This file keeps the original seed-2 log snapshot and the verification limits that applied at the time.
 
-## 状态与来源
+## Status and sources
 
-新条件为 `strat-within-swapsize`，实现位于 `xf/e3-within-confidence` 分支，代码提交 `5e19db6`。
-VM pipeline 日志报告 seed 0/1/2 的训练及 val/test/OOD 评测均已完成；当前归档仅包含 seed 2 的评测汇总，不能据此报告三 seed 均值或 SD。
+The new condition is `strat-within-swapsize`, implemented in commit `5e19db6`.
+The VM pipeline logs report that training and val/test/OOD evaluation finished for seeds 0/1/2; this archive holds only the seed-2 evaluation summary, so it cannot support three-seed means or SDs.
 
-本报告从之前结果页面保存的聚合快照整理：新条件指标和抽样诊断来自用户提供的 VM prepare 输出及完成日志；旧对照来自 2026-11-23 汇总快照。
-尚未独立核验新实验原始 metrics 文件哈希、逐条预测或 adapter，也未计算方法差异的 paired CI。聚合 JSON 是日志转录快照，不是重新评测的产物。
+This report is compiled from a saved aggregate snapshot: metrics and selection diagnostics for the new condition come from the VM prepare output and completion logs; the original controls come from the 2026-11-23 summary snapshot.
+At the time, the raw metrics-file hashes, per-presentation predictions and adapters of the new runs had not been independently verified, and no paired CIs for method differences had been computed. The aggregate JSON is a transcription of logs, not the output of a re-evaluation.
 
-## 实验设计
+## Design
 
-旧 confidence 先将两种顺序的概率映射回内容空间并平均，再取最大值；新定义为 `C_within = (max(p_XY) + max(p_YX)) / 2`，每个 max 覆盖 FIRST、SECOND、TIE，使用 T=1 restricted probabilities。两次自信但相互冲突的判断也可以得高分。
+The original confidence maps both orders' probabilities back to content space, averages them, then takes the maximum. The new definition is `C_within = (max(p_XY) + max(p_YX)) / 2`, each max over FIRST, SECOND and TIE, using T=1 restricted probabilities. Two confident but conflicting judgments can also score high.
 
-从同一 8,000-pair Text 池（含 teacher ties）出发，按 confidence 五分位 × 回答字符长度差三分位分层，每层随机抽取与 SwapFilter 相同数量的 pair。新对照和 SwapFilter 都保留 4,717 pairs；允许重合，不要求顺序一致，保留两个顺序、原始 hard teacher 标签及相同训练预算。
-此条件是在查看原 E3 结果后增加的敏感性实验，不替换原 `strat-swapsize`，也不改变冻结的 H2 confidence 定义。
+Starting from the same 8,000-pair Text pool (including teacher ties), pairs are stratified by confidence quintile × response character-length-gap tercile, and each stratum is sampled at random to SwapFilter's count. Both the new control and SwapFilter keep 4,717 pairs; overlap is allowed, order consistency is not required, and both orders, the original hard teacher labels and the same training budget are kept.
+This condition is a sensitivity experiment added after seeing the original E3 results; it does not replace the original `strat-swapsize` or change the frozen H2 confidence definition.
 
-## 抽样诊断
+## Selection diagnostics
 
-以下三 seed 数字是抽样和训练标签诊断，不是三个学生的评测结果。
+The three-seed numbers below are selection and training-label diagnostics, not evaluations of three students.
 
-| Seed | Pairs | 与 SwapFilter 重合数 | Jaccard | C_within 均值 | 长度差均值（字符） | 标签 A | 标签 B_pos |
+| Seed | Pairs | Overlap with SwapFilter | Jaccard | Mean C_within | Mean length gap (chars) | Label A | Label B_pos |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | 0 | 4717 | 3175 | 0.5073 | 0.94779 | 638.55 | 0.6505 | 0.1769 |
 | 1 | 4717 | 3184 | 0.5094 | 0.94746 | 645.24 | 0.6570 | 0.1678 |
 | 2 | 4717 | 3202 | 0.5138 | 0.94762 | 643.68 | 0.6586 | 0.1653 |
 
-SwapFilter 的 C_within 均值为 0.94814，长度差均值为 645.48 字符。
+SwapFilter's mean C_within is 0.94814 and its mean length gap is 645.48 characters.
 
-## 学生评测：各方法均为 seed 2
+## Student evaluation: seed 2 for every method
 
-Greedy 主指标；A 越高越好，|B_pos| 和 F_flip 越低越好。Coverage 为两个顺序均给出有效、非 tie 判断的 pair 比例。A 在 OOD 上仅针对人类非平局 pair 计算。数值均为比例。
+Greedy primary metrics; higher A is better, lower |B_pos| and F_flip are better. Coverage is the share of pairs with a valid, non-tie verdict in both orders. On OOD, A is computed on human-decisive pairs only. All values are proportions.
 
 ### val
 
-| 条件 | Pairs | A | B_pos | F_flip | Tie rate | Invalid rate | Coverage |
+| Condition | Pairs | A | B_pos | F_flip | Tie rate | Invalid rate | Coverage |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | text | 3251 | 0.622578 | 0.284528 | 0.394353 | 0.019379 | 0.000000 | 0.969548 |
 | rand-swapsize | 3251 | 0.630883 | 0.214242 | 0.354839 | 0.016764 | 0.000000 | 0.972624 |
@@ -47,7 +47,7 @@ Greedy 主指标；A 越高越好，|B_pos| 和 F_flip 越低越好。Coverage �
 
 ### test
 
-| 条件 | Pairs | A | B_pos | F_flip | Tie rate | Invalid rate | Coverage |
+| Condition | Pairs | A | B_pos | F_flip | Tie rate | Invalid rate | Coverage |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | text | 6781 | 0.599027 | 0.295827 | 0.402740 | 0.019024 | 0.000000 | 0.968884 |
 | rand-swapsize | 6781 | 0.610234 | 0.231081 | 0.357067 | 0.013494 | 0.000147 | 0.977584 |
@@ -57,7 +57,7 @@ Greedy 主指标；A 越高越好，|B_pos| 和 F_flip 越低越好。Coverage �
 
 ### ood
 
-| 条件 | Pairs | A | B_pos | F_flip | Tie rate | Invalid rate | Coverage |
+| Condition | Pairs | A | B_pos | F_flip | Tie rate | Invalid rate | Coverage |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | text | 910 | 0.750812 | 0.163187 | 0.263840 | 0.048901 | 0.000000 | 0.932967 |
 | rand-swapsize | 910 | 0.755682 | 0.158242 | 0.239356 | 0.032967 | 0.000000 | 0.954945 |
@@ -65,19 +65,19 @@ Greedy 主指标；A 越高越好，|B_pos| 和 F_flip 越低越好。Coverage �
 | strat-within-swapsize | 910 | 0.751623 | 0.148901 | 0.253801 | 0.041209 | 0.000000 | 0.939560 |
 | swapfilter | 910 | 0.781656 | 0.071429 | 0.150549 | 0.000000 | 0.000000 | 1.000000 |
 
-## 初步解读与边界
+## Preliminary interpretation and limits
 
-Test seed 2：新 confidence 对照的 A 为 60.86%、F_flip 为 36.64%，接近随机同规模对照（61.02%、35.71%）；SwapFilter 为 64.25%、14.01%。新对照的 B_pos 为 0.2484，SwapFilter 为 0.0239。
+Test, seed 2: the within-order control has A 60.86% and F_flip 36.64%, close to the random same-size control (61.02%, 35.71%); SwapFilter has 64.25% and 14.01%. The within-order control's B_pos is 0.2484, SwapFilter's 0.0239.
 
-仅匹配单次预测确定程度和长度差，没有在这个 seed 上复现旧分层对照的改善。该观察提示重新审视旧 confidence 中包含的顺序一致性信息。单 seed 比较不能证明统计显著、跨 seed 稳定，或 H3 已获支持。
+Matching only single-prediction certainty and length gap does not reproduce the original stratified control's improvement on this seed. This suggests re-examining the order-consistency information contained in the original confidence. A single-seed comparison cannot establish statistical significance, cross-seed stability, or support for H3.
 
-新 confidence 是确定程度代理，不能视为真实难度已被完全控制。各组的标签正确性、tie 比例及内容构成仍有差异，不能认定顺序一致性是唯一原因。
+The new confidence is a proxy for certainty and does not mean true difficulty is fully controlled. Label correctness, tie share and content composition still differ between groups, so order consistency cannot be established as the only cause.
 
-## 归档与复现
+## Archive and reproduction
 
-- [聚合快照与来源说明](e3_within_confidence_seed2_summary.json)
-- [seed 2 指标 CSV](e3_within_confidence_seed2.csv)
-- [报告生成脚本](e3_within_confidence_seed2.py)
-- [实验运行说明](../experiments/xf-e3-pipeline/RUN_E3.md)
+- [Aggregate snapshot and provenance](e3_within_confidence_seed2_summary.json)
+- [Seed-2 metrics (CSV)](e3_within_confidence_seed2.csv)
+- [Report generator](e3_within_confidence_seed2.py)
+- [Run instructions](../experiments/e3_train_eval/RUN_E3.md)
 
-在仓库根目录运行 `python reports/e3_within_confidence_seed2.py` 可从聚合快照重新生成本报告和 CSV。这只复现报告呈现，不重新运行训练或评测。
+Run `python reports/e3_within_confidence_seed2.py` from the repository root to regenerate this report and the CSV from the aggregate snapshot. This reproduces only the presentation, not training or evaluation.

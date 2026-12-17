@@ -1,193 +1,193 @@
-# E2 解读：dir / noise 的设计，以及 log-odds 分解（Fix 1）
+# E2 explained: the dir / noise design and the log-odds decomposition (Fix 1)
 
-> **状态：最终数字（2026-11-29），探索性分析。** 完整的 E2 结论见 [`writeup/E2.md`](../writeup/E2.md)。
-> - 分解是看过 E2 结果之后才加的次要分析（docs/decisions.md 2026-11-28）。E2 的主结论仍然是 B_pos 和 E_pos，见 [`reports/e2.md`](e2.md)。
-> - 下文数字来自 Arena test，每个条件都是 6 个 seed（s0–s5）的平均，来源是 `reports/logit_decomposition_test.json`。
-> - 下文 CI 只反映测试样本的抽样误差，不包括 seed 之间的差异。
+> **Status: final numbers (2026-11-29), exploratory analysis.** The full E2 conclusions are in [`writeup/E2.md`](../writeup/E2.md).
+> - The decomposition is a secondary analysis added after seeing the E2 results (docs/decisions.md 2026-11-28). The main E2 conclusions still rest on B_pos and E_pos; see [`reports/e2.md`](e2.md).
+> - Numbers below are on Arena test, each condition averaged over 6 seeds (s0–s5), from `reports/logit_decomposition_test.json`.
+> - The CIs below reflect only test-sample noise, not variation between seeds.
 
-## 1. E2 的目的：为什么要有 dir 和 noise 两种条件
+## 1. The purpose of E2: why there are two conditions, dir and noise
 
-E2 只用一种模型：所有学生都是 Qwen2.5-1.5B，从同一个起点用 LoRA 训练，训练设置完全相同。
-- **dir** 和 **noise** 是两种改坏训练标签的方式，不是两个模型。
-- 每种方式 × 剂量 q（被改动的 pair 比例）× seed，各训练一个学生。
+E2 uses a single model: every student is Qwen2.5-1.5B, LoRA-trained from the same starting point with identical training settings.
+- **dir** and **noise** are two ways of corrupting the training labels, not two models.
+- One student is trained per corruption mode × dose q (the share of pairs corrupted) × seed.
 
-**要检验的假设（H1）**：标签错误的**方向**（偏向第一个位置）会让学生学到位置偏差，而不只是"标签错得多，学生就变差"。
+**Hypothesis under test (H1):** the **direction** of label errors (towards the first slot) makes the student learn position bias — not merely "more wrong labels make a worse student".
 
-**只改成"第一个赢"不够**，因为学生变偏可能有三个原因：
-- 错误标签变多了；
-- 同一个 pair 两种顺序的标签不一致了；
-- 错误全都指向第一个位置。
+**Changing labels to "first wins" alone is not enough**, because a student could become biased for three reasons:
+- there are more wrong labels;
+- the two orders of the same pair now have inconsistent labels;
+- all errors point to the first slot.
 
-我们只想检验第三个。noise 就是排除前两个原因的对照组。
+We want to test only the third. noise is the control that rules out the first two.
 
-下面是一个被改动的 pair，人类认为 x 更好：
+Here is one corrupted pair, where the human prefers x:
 
-| | XY 顺序（x 在第一位） | YX 顺序（x 在第二位） |
+| | XY order (x first) | YX order (x second) |
 |---|---|---|
-| Gold（正确标签） | FIRST | SECOND |
-| **dir** | FIRST | **FIRST**（改了） |
-| **noise**（一半的 pair） | FIRST | **FIRST**（改了） |
-| **noise**（另一半的 pair） | **SECOND**（改了） | SECOND |
+| Gold (correct labels) | FIRST | SECOND |
+| **dir** | FIRST | **FIRST** (changed) |
+| **noise** (half of the pairs) | FIRST | **FIRST** (changed) |
+| **noise** (the other half) | **SECOND** (changed) | SECOND |
 
-两种条件在以下方面完全相同：
-- 改的是同一批 pair；
-- 每个 pair 正好改一个顺序；
-- 标签准确率相同，都是 1 − q/2；
-- 被改的 pair 都不再包含"哪个回答更好"的信息。
+The two conditions are identical in every respect below:
+- the same pairs are corrupted;
+- exactly one order of each pair is changed;
+- label accuracy is the same, 1 − q/2;
+- a corrupted pair no longer carries information about which response is better.
 
-**唯一的差别是错误的方向**：dir 的错误全部指向第一个位置；noise 一半指向第一个、一半指向第二个，没有净方向。
+**The only difference is the direction of the errors:** all of dir's errors point to the first slot; half of noise's point to the first and half to the second, so they have no net direction.
 
-所以 **E_pos = B_pos(dir) − B_pos(noise)** 只反映错误方向本身的作用。这是 E2 的主效应。
+So **E_pos = B_pos(dir) − B_pos(noise)** isolates the effect of error direction itself. This is E2's main effect.
 
-## 2. 为什么 greedy B_pos 在 q = 0.5 出现平台
+## 2. Why greedy B_pos plateaus at q = 0.5
 
-- B_pos 的上限是 1。
-- 学生会把标签里的偏差放大约 2 倍：q = 0.25 时，标签的 B_pos 是 0.25，学生是约 0.51。
-- 按这个速度，q ≈ 0.5 一定会顶到 1。
+- B_pos is bounded above by 1.
+- The student amplifies the label bias about 2×: at q = 0.25 the label B_pos is 0.25 and the student's is about 0.51.
+- At that rate it must hit 1 around q ≈ 0.5.
 
-所以这是**指标的天花板**，不代表模型的行为不再变化。要看 q ≥ 0.5 之后发生了什么，需要一个没有上限的量，这就是 Fix 1。
+So this is a **ceiling of the metric**, not a sign that the model's behaviour stops changing. Seeing what happens beyond q ≥ 0.5 requires an unbounded quantity, which is Fix 1.
 
-## 3. 先理解 m：它是 log 赔率，不是概率
+## 3. First, m: it is a log-odds, not a probability
 
-- 每次判断，模型给出 A 和 B 的 **log 概率**：`lp_A` = ln P(A)，范围是 −∞ 到 0。
-- 定义 **m = lp_A − lp_B = ln( P(A) / P(B) )**，表示模型有多偏向第一个出现的回答。
-- m 的范围是 −∞ 到 +∞，不在 0 到 1 之间：
+- For each judgment the model gives **log-probabilities** for A and B: `lp_A` = ln P(A), ranging from −∞ to 0.
+- Define **m = lp_A − lp_B = ln( P(A) / P(B) )**: how strongly the model favours the response shown first.
+- m ranges from −∞ to +∞, not 0 to 1:
 
-| m | P(A) / P(B) | 意思 |
+| m | P(A) / P(B) | Meaning |
 |---:|---:|---|
-| 0 | 1 | A 和 B 一样可能 |
-| +1 | 约 2.7 | 偏向 A |
-| +2 | 约 7.4 | 明显偏向 A |
-| −2 | 约 1/7.4 | 明显偏向 B |
+| 0 | 1 | A and B equally likely |
+| +1 | about 2.7 | leans to A |
+| +2 | about 7.4 | clearly prefers A |
+| −2 | about 1/7.4 | clearly prefers B |
 
-例如 P(A) = 0.8、P(B) = 0.1 时，m = −0.22 − (−2.30) = 2.08。
+For example, with P(A) = 0.8 and P(B) = 0.1, m = −0.22 − (−2.30) = 2.08.
 
-greedy 只看 m 的符号：m > 0 就选 A。
+Greedy decoding only looks at the sign of m: if m > 0 it picks A.
 
-## 4. 把 m 拆成位置分量和内容分量
+## 4. Splitting m into a position component and a content component
 
-假设 m 由两部分相加：
-- **p（位置偏好）**：对第一个位置的偏好，与放在那里的是哪个回答无关。
-- **c（内容偏好）**：对回答 x 比回答 y 的偏好，与位置无关。c > 0 表示更喜欢 x。
+Assume m is the sum of two parts:
+- **p (position preference):** a preference for the first slot, regardless of which response is in it.
+- **c (content preference):** a preference for response x over response y, regardless of slot. c > 0 means x is preferred.
 
-m 衡量"有多偏向 A 位置上的回答"，等于位置偏好，加上"A 位置的回答比 B 位置的回答好多少"：
-- **XY 顺序**：A 位置是 x，B 位置是 y，内容部分是 +c，所以 **m_XY = p + c**。
-- **YX 顺序**：A 位置是 y，B 位置是 x，内容部分是 −c，所以 **m_YX = p − c**。
+m measures "how much the model favours the response in slot A": the position preference plus "how much better the response in slot A is than the one in slot B":
+- **XY order:** slot A holds x and slot B holds y, so the content part is +c and **m_XY = p + c**.
+- **YX order:** slot A holds y and slot B holds x, so the content part is −c and **m_YX = p − c**.
 
-两条式子解出两个未知数：
-- **位置分量 p = (m_XY + m_YX) / 2**：相加时 c 抵消。
-- **内容分量 c = (m_XY − m_YX) / 2**：相减时 p 抵消。
+Two equations, two unknowns:
+- **Position component p = (m_XY + m_YX) / 2:** c cancels in the sum.
+- **Content component c = (m_XY − m_YX) / 2:** p cancels in the difference.
 
-**类比**：一个评委，每次给先发言的人加 p 分，同时他觉得 x 讲得比 y 好 c 分。
-- x 先讲时，x 领先 p + c。
-- y 先讲时，先讲的 y 领先 p − c。
+**Analogy:** a referee gives whoever speaks first a bonus of p points, and also thinks x argues better than y by c points.
+- When x speaks first, x leads by p + c.
+- When y speaks first, the first speaker (y) leads by p − c.
 
-**能这样拆的前提**是每个 pair 都在两种顺序下判断过，这是项目从一开始就规定的设计。
+**This split is possible because every pair is judged in both orders**, a design rule of the project from the start.
 
-**近似之处**：模型的位置偏好可能在难的 pair 上更强，所以每个 pair 的 p 不完全相同。但所有 pair 的平均值仍然有意义。
+**Approximation:** the model's position preference may be stronger on hard pairs, so p is not exactly the same for every pair. Its average over all pairs is still meaningful.
 
-## 5. 实际怎么拆：一个真实例子
+## 5. How the split works in practice: a real example
 
-test 集里的 pair `0060fff290ca7eb7`，人类认为 x 更好。每个 run 对每个 pair 存了两行（XY 和 YX），里面有 `lp_a` 和 `lp_b`。
+Pair `0060fff290ca7eb7` in the test set; the human prefers x. Each run stores two rows per pair (XY and YX) with `lp_a` and `lp_b`.
 
-**第一步：每一行算 m。** 下面是 dir-q50 s0 学生的结果：
+**Step 1: compute m for each row.** Results for the dir-q50 s0 student:
 
-| 顺序 | lp_A | lp_B | P(A) / P(B) | m | greedy 选 |
+| Order | lp_A | lp_B | P(A) / P(B) | m | Greedy picks |
 |---|---:|---:|---|---:|---|
-| XY | −0.143 | −2.018 | 0.87 / 0.13 | **1.875** | A（x，对） |
-| YX | −0.430 | −1.055 | 0.65 / 0.35 | **0.625** | A（y，错） |
+| XY | −0.143 | −2.018 | 0.87 / 0.13 | **1.875** | A (x, correct) |
+| YX | −0.430 | −1.055 | 0.65 / 0.35 | **0.625** | A (y, wrong) |
 
-**第二步：每个 pair 算 p 和 c。**
-- p = (1.875 + 0.625) / 2 = **1.25**：明显偏向第一个位置。
-- c = (1.875 − 0.625) / 2 = **0.625**：仍然偏向 x，和人类一致。
+**Step 2: compute p and c for each pair.**
+- p = (1.875 + 0.625) / 2 = **1.25**: a clear preference for the first slot.
+- c = (1.875 − 0.625) / 2 = **0.625**: still prefers x, in agreement with the human.
 
-只看 greedy，这个学生"两次都选 A"，YX 那次还判错了。拆开后可以看到，它其实仍然认为 x 更好，只是位置偏好盖过了内容偏好。
+Judged by greedy verdicts alone, this student "picked A both times" and got the YX presentation wrong. The split shows that it still believes x is better; its position preference simply outweighs its content preference.
 
-同一个 pair，Gold s0 学生的结果是：m_XY = 0.375，m_YX = −1.375，所以 p = −0.5，c = 0.875。它两次都选了 x。
+On the same pair, the Gold s0 student gives m_XY = 0.375 and m_YX = −1.375, so p = −0.5 and c = 0.875. It picked x both times.
 
-**第三步：把 6,781 个 pair 汇总成每个 run 的几个数。**
-- **位置偏移** = 所有 pair 的 p 的平均值，单位是 logit，没有上限。
-- **内容 SD** = c 的标准差，代表内容差距的尺度。
-- **std_shift** = 位置偏移 ÷ 内容 SD。不同模型的 logit 尺度差别很大，比较 Teacher 和学生时要用这个数。
-- **内容 AUC** = 用 c 和人类标签计算的排序能力，见第 7 节。
+**Step 3: aggregate the 6,781 pairs into a few numbers per run.**
+- **Position shift** = the mean of p over all pairs, in logits, unbounded.
+- **Content SD** = the standard deviation of c, the scale of content margins.
+- **std_shift** = position shift ÷ content SD. Logit scales differ a lot between models, so use this number when comparing the Teacher with students.
+- **Content AUC** = ranking skill of c against the human labels; see Section 7.
 
-**第四步：每个条件对 seed 取平均，再比较不同条件。**
+**Step 4: average each condition over seeds, then compare conditions.**
 
-## 6. dir 和 noise 在 Fix 1 里各扮演什么角色
+## 6. The roles of dir and noise in Fix 1
 
-| 角色 | 条件 | 预期 |
+| Role | Condition | Expectation |
 |---|---|---|
-| 处理组 | dir | 位置分量随 q 增长 |
-| 对照组 | noise | 位置分量一直接近 0 |
-| 基线 | Gold（q = 0） | 两个分量的起点 |
+| Treatment | dir | position component grows with q |
+| Control | noise | position component stays near 0 |
+| Baseline | Gold (q = 0) | starting point of both components |
 
-结果（test，6 个 seed）：
+Results (test, 6 seeds):
 
-| q | greedy B_pos dir | **位置偏移 dir** | **位置偏移 noise** | **内容 AUC dir** | **内容 AUC noise** |
+| q | greedy B_pos dir | **position shift dir** | **position shift noise** | **content AUC dir** | **content AUC noise** |
 |---|---:|---:|---:|---:|---:|
-| 0（Gold） | −0.01 | −0.04 | −0.04 | 0.762 | 0.762 |
+| 0 (Gold) | −0.01 | −0.04 | −0.04 | 0.762 | 0.762 |
 | 0.25 | +0.51 | +0.60 | −0.05 | 0.750 | 0.749 |
 | 0.50 | +1.00 | +1.17 | −0.06 | 0.735 | 0.726 |
 | 0.75 | +1.00 | +1.97 | −0.05 | 0.712 | 0.683 |
 | 1.00 | +1.00 | +22.0* | −0.03 | 0.557 | 0.509 |
 
-\* q = 1 时，标签完全可以被拟合（训练 loss 降到 0），logit 没有上限，所以这个点不放进线性趋势。
+\* At q = 1 the labels can be fitted perfectly (training loss goes to 0) and the logits are unbounded, so this point is excluded from the linear trend.
 
-**怎么读这张表：**
-- **位置分量**：dir 随 q 上升（0 到 0.75 之间斜率约 2.64 logit），noise 一直接近 0。这说明位置偏好来自错误的方向，与 H1 的机制一致。
-- **内容 AUC**：两种条件损失的内容信息设计上是一样多的，实际结果在低剂量时也几乎相同（0.750 和 0.749）。所以 dir 的 B_pos 变高，不是因为它比 noise 更不懂内容。
-- **q ≥ 0.5 时学生并不是"无脑选 A"**：q = 0.5 和 0.75 时，内容 AUC 仍然接近 Gold，只是位置偏移超过了内容差距（q = 0.5 时内容 SD 约 0.61），所以 greedy 每次都选 A。真正不再看内容的只有 q = 1。
-- **noise 的"随机方向偏差"也能解释**：noise 训练把内容差距压得很小（q = 0.75 时内容 SD 只有 0.12，Gold 是 1.32），一点点随机的位置偏移就能决定 greedy 的选择，所以每个 seed 的 B_pos 方向不一样。
+**How to read the table:**
+- **Position component:** dir rises with q (slope about 2.64 logits between 0 and 0.75), while noise stays near 0. The position preference therefore comes from the direction of the errors, consistent with the H1 mechanism.
+- **Content AUC:** by design both conditions lose the same amount of content information, and at low doses they indeed do (0.750 vs. 0.749). So dir's higher B_pos is not because it understands content worse than noise.
+- **For q ≥ 0.5 the student is not "blindly picking A":** at q = 0.5 and 0.75, content AUC is still close to Gold's; the position shift simply exceeds the content margins (content SD about 0.61 at q = 0.5), so greedy picks A every time. Only at q = 1 does the student truly stop using content.
+- **noise's "random-direction bias" is explained too:** noise training compresses content margins strongly (content SD only 0.12 at q = 0.75, vs. 1.32 for Gold), so a small random position shift decides the greedy choice, and the sign of B_pos differs between seeds.
 
-## 7. 为什么内容分量用 AUC 来衡量
+## 7. Why the content component is measured with AUC
 
-**AUC 的定义**：随机取一个人类选 x 的 pair 和一个人类选 y 的 pair，模型给前者的 c 比给后者高的概率。
-- 0.5 表示完全不懂内容，1 表示排序完全正确。
-- 人类判平局的 pair（只出现在 MT-Bench）不计入 AUC，但计入位置偏移。
+**Definition:** draw one pair where the human chose x and one where the human chose y; AUC is the probability that the model gives the former a higher c than the latter.
+- 0.5 means no content skill; 1 means perfect ranking.
+- Pairs the human judged a tie (MT-Bench only) are excluded from AUC but included in the position shift.
 
-**小例子**，有四个 pair：
+**A small example** with four pairs:
 
-| pair | 人类选 | c |
+| Pair | Human chose | c |
 |---|---|---:|
 | 1 | x | +0.9 |
 | 2 | x | +0.1 |
 | 3 | y | −0.6 |
 | 4 | y | +0.3 |
 
-"x 组对 y 组"一共四种组合，其中 (1,3)、(1,4)、(2,3) 三种 x 组的 c 更大。AUC = 3/4 = 0.75。
+There are four "x-group vs. y-group" combinations; in three of them — (1,3), (1,4), (2,3) — the x-group pair has the larger c. AUC = 3/4 = 0.75.
 
-**为什么用 AUC：**
-1. **不受尺度影响**：内容 SD 从 Gold 的 1.32 到 noise-q75 的 0.12，Teacher 是 7.3，直接比较原始 c 没有意义。AUC 只看排序，回答的是"还分不分得出哪个回答好"。
-2. **不受位置偏好影响**：人类一致率 A 来自 greedy 选择，会被位置偏好污染。dir-q50 的 A 只有 0.50，但它的内容 AUC 是 0.735。AUC 用的是已经去掉位置影响的 c。
-3. **能在标签准确率相同的条件下比较 dir 和 noise**：可以直接检验"两种条件损失的内容一样多"这个设计前提。
+**Why AUC:**
+1. **Scale-free:** content SD ranges from 1.32 (Gold) to 0.12 (noise-q75), and is 7.3 for the Teacher, so raw c values are not comparable. AUC only looks at the ranking and answers "can it still tell which response is better?".
+2. **Unaffected by position preference:** human agreement A comes from greedy choices and is contaminated by position preference. dir-q50 has A of only 0.50, but its content AUC is 0.735. AUC uses c, from which the position effect has been removed.
+3. **Compares dir and noise at equal label accuracy:** it directly tests the design premise that "both conditions lose the same amount of content".
 
-## 8. E2 + Fix 1 能支持什么，不能支持什么
+## 8. What E2 + Fix 1 support, and what they do not
 
-**能支持：**
-- **H1 成立。** 主指标 E_pos 在每个剂量、每个 seed、test 和 OOD 上都是正的。Fix 1 从机制上给出同样的结果：dir 和 noise 内容损失相近，只有位置分量不同。
-- **"q ≥ 0.5 之后学生无脑选 A"这个说法要修正。** greedy 指标饱和，不等于学生放弃了内容。
-- **noise 每个 seed 的偏差方向不同，原因是内容差距被压缩。**
-- **Fix 1 不受 exact-tie 问题的影响**：lp_A 和 lp_B 完全相等时 m = 0，不会把结果推向第一个位置。
+**Supported:**
+- **H1 holds.** The primary metric E_pos is positive at every dose, for every seed, on test and on OOD. Fix 1 gives the same answer mechanistically: dir and noise lose similar content, and differ only in the position component.
+- **The claim "for q ≥ 0.5 the student blindly picks A" must be corrected.** Saturation of the greedy metric does not mean the student has abandoned content.
+- **noise's per-seed bias has varying direction because content margins are compressed.**
+- **Fix 1 is unaffected by the exact-tie issue:** when lp_A equals lp_B exactly, m = 0, which does not push the result towards the first slot.
 
-**要谨慎写：**
-- **"线性"取决于用什么尺度。** 原始 logit 下，dir 的位置偏移在 q ≤ 0.75 时近似线性；但内容差距同时在缩小，用 std_shift 看会增长得更快（0.69 → 1.92 → 4.86）。而且 q = 1 是看过结果之后才排除的，只剩 4 个点。
-- **"内容损失一样多"只在低剂量时成立。** q = 0.75 时 dir 的 AUC（0.712）高于 noise（0.683）。可能的原因是 dir 的错误可以用"选第一个"一条规则解释，而 noise 的错误没有规律，迫使模型压缩所有判断。这只是假设，没有检验过。这一点不削弱 H1：noise 懂的内容更少，但它的平均位置偏移仍然是 0。
-- **m = p + c 是近似。**
-- **E2 的错误是人为构造的"随机选 pair、一律选第一个"，是最容易学的捷径**，所以 E2 衡量的是学生吸收标签偏差的**上限**，不能直接套用到真实 Teacher（见 [`e2.md`](e2.md) §4）。
-- **适用范围**：一个模型家族、一种 prompt、8,000 个训练 pair。
-- **Fix 1 回答不了 0 到 0.5 之间曲线的具体形状**，这需要加跑中间剂量（Fix 2，待团队决定）。
+**To be stated carefully:**
+- **"Linear" depends on the scale.** In raw logits, dir's position shift is approximately linear for q ≤ 0.75; but content margins shrink at the same time, so on the std_shift scale it grows faster (0.69 → 1.92 → 4.86). Also, q = 1 was excluded after seeing the results, leaving only 4 points.
+- **"Equal content loss" holds only at low doses.** At q = 0.75, dir's AUC (0.712) exceeds noise's (0.683). A possible reason is that dir's errors can be explained by a single rule ("pick the first"), whereas noise's errors have no pattern and force the model to compress all its judgments. This is a hypothesis, not tested. It does not weaken H1: noise understands less content, yet its mean position shift is still 0.
+- **m = p + c is an approximation.**
+- **E2's errors are artificially constructed ("random pairs, always pick first"), the easiest possible shortcut to learn**, so E2 measures an **upper bound** on how much label bias a student absorbs and does not transfer directly to a real Teacher (see [`e2.md`](e2.md) §4).
+- **Scope:** one model family, one prompt, 8,000 training pairs.
+- **Fix 1 cannot pin down the exact shape of the curve between 0 and 0.5**; that needed intermediate doses, which were later run at q = 12.5% and 37.5% (see [`final_runs.md`](final_runs.md)).
 
-## 9. 代码与复现
+## 9. Code and reproduction
 
-- `posbias.metrics.logit_table`：对应第一、二步，每个 pair 得到 p 和 c。
-- `posbias.metrics.logit_decomposition`：对应第三步，输出 position_shift、content_sd、std_shift、content_auc。可以传入 bootstrap 权重。
-- `experiments/kw-logit-decomp/decompose.py`：对应第四步，汇总 E1 和 E2 所有 run，使用配对的、按 prompt 抽样的 bootstrap（2,000 次）。输出 `reports/logit_decomposition_{test,ood}.json`。
+- `posbias.metrics.logit_table`: Steps 1–2, giving p and c for each pair.
+- `posbias.metrics.logit_decomposition`: Step 3, outputs position_shift, content_sd, std_shift and content_auc. Accepts bootstrap weights.
+- `experiments/e2_logit_decomposition/decompose.py`: Step 4, aggregates all E1 and E2 runs with a paired, prompt-clustered bootstrap (2,000 replicates). Writes `reports/logit_decomposition_{test,ood}.json`.
 
-以上代码在分支 `final/e2` 上（合并后在 `main`）。复现命令：
+Reproduce (CPU, from the repository root, with the saved runs in `runs/`):
 
 ```bash
-uv run python experiments/kw-logit-decomp/decompose.py --split test
-uv run python experiments/kw-logit-decomp/decompose.py --split ood
+uv run python experiments/e2_logit_decomposition/decompose.py --split test
+uv run python experiments/e2_logit_decomposition/decompose.py --split ood
 ```
 
-如果有 run 没下载，可以加上 `--allow-missing` 先算部分结果，缺少的 run 会记录在 JSON 的 `missing_runs` 里。
+If some runs are not downloaded, add `--allow-missing` to compute partial results; missing runs are listed under `missing_runs` in the JSON.

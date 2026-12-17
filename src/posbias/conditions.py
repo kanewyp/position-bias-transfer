@@ -1,6 +1,6 @@
 """Training tables for the trained conditions (BUILD_GUIDE §9).
 
-Gold logic is copied from experiments/kw-e1/training_table.py (left unchanged) so that E2 and
+Gold logic is copied from experiments/e1_transmission/training_table.py (left unchanged) so that E2 and
 later slices can import it (§4.2); E2's corruption rule (§9.4) is new here.
 
 A training table has one row per (pair, order): the pair columns, `order`, `target_probs`

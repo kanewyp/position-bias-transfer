@@ -52,6 +52,18 @@ abstract leaves open. Full rules: BUILD_GUIDE.md §3; metric definitions: writeu
 | D12 | Arena scope | single-turn, decisive human votes only |
 
 ## Log (newest first; one line each: date - decision - why)
+- 2026-12-17 - Final submission layout - readable for graders, reproducible without the team bucket:
+  - experiment folders renamed (kw-data-freeze -> data_freeze, kw-pilot -> pilot, kw-e1 -> e1_transmission,
+    nw-e2-corruption -> e2_label_corruption, kw-logit-decomp -> e2_logit_decomposition, kc-e3 ->
+    e3_training_tables, xf-e3-pipeline -> e3_train_eval, js-e3-analysis -> e3_analysis,
+    xf-e3-within-results -> e3_within_order_control, xf-e4-efficiency -> e4_efficiency, kw-final-runs ->
+    final_runs); paths in older log lines now use the new names. Team branches kept as archive/* tags.
+  - Frozen data and saved runs (no adapters, no logs) published as v1.0-submission release assets;
+    scripts/download_artifacts.sh and scripts/reproduce_cpu.sh recompute every reported number on CPU.
+  - Code changes for reproduction only, no change to any result: E3 analysis reads a local mirror
+    (collect_results --local-root now feeds Steps 2-4); run_formal.py --any-commit; run_group.sh NO_UPLOAD=1.
+  - Removed internal planning and team-process docs (report/presentation guides, E3 build plan, team setup,
+    quickstart, privacy checklist, agent instructions, pre-results slide deck); still in git history.
 - 2026-12-03 - Outcome of the 18 final runs (reports/final_runs.md; all at b9ac4bf, 500 steps, no fallbacks):
   - SwapAvg: the 2026-12-02 rule is met for both formats on test, and also on val and OOD. Soft vs
     Soft-T1: matched, d|B_pos| -0.234, dF_flip -0.238. Hard vs Text: matched, -0.247, -0.265. SwapAvg and
@@ -67,7 +79,7 @@ abstract leaves open. Full rules: BUILD_GUIDE.md §3; metric definitions: writeu
   - collect_e2.py and decompose.py keep the four frozen doses, so H1's slope and verdict are unchanged.
   - H2 wording is "no difference detected", not "tight null": the same-seed t interval of Soft-T4 - Text
     B_pos on test is [-0.139, +0.120].
-- 2026-12-02 - Final additions, 18 runs (experiments/kw-final-runs/), written BEFORE any of them was trained:
+- 2026-12-02 - Final additions, 18 runs (experiments/final_runs/), written BEFORE any of them was trained:
   - E3 `swapavg-soft` and `swapavg-hard`, s0-s2 (new conditions; Soft(T) itself stays per-order, never
     averaged): the teacher's T = 1 A/B/C probabilities averaged over the two orders by response, then
     given back in each presentation's slots. Same 8,000 pairs, row order, tau and budget as Soft-T1 /
@@ -102,7 +114,7 @@ abstract leaves open. Full rules: BUILD_GUIDE.md §3; metric definitions: writeu
   positive; the small-sample t interval [-0.010, +0.158] is reported as sensitivity; MT-Bench
   T = -0.025 (transmitted).
 - 2026-11-28 - Verdict log-odds decomposition (posbias.metrics.logit_table / logit_decomposition;
-  experiments/kw-logit-decomp/decompose.py) for E1 and E2, an exploratory secondary analysis: position
+  experiments/e2_logit_decomposition/decompose.py) for E1 and E2, an exploratory secondary analysis: position
   component = mean of (m_XY + m_YX)/2 with m = lp_a - lp_b, content component = (m_XY - m_YX)/2 scored
   as AUC against the human label, std_shift = position shift / content SD; the dir position-shift slope
   uses q <= 0.75 (q = 1 labels are fit perfectly, so its logits are unbounded) - greedy B_pos saturates
@@ -124,7 +136,7 @@ abstract leaves open. Full rules: BUILD_GUIDE.md §3; metric definitions: writeu
   identical verdicts) - E1 uses the retrained Gold.
 - 2026-11-21 - Trainer: posbias.train with GRAD_SCALING="mean", micro_batch=2 for Gold, E2 and E3
   (identical to the original E1 trainer at d8d9050) - one gradient rule across experiments.
-- 2026-11-21 - All Gold seeds trained with posbias.train (experiments/kw-e1/06_retrain_gold.py) into
+- 2026-11-21 - All Gold seeds trained with posbias.train (experiments/e1_transmission/06_retrain_gold.py) into
   runs/e1/gold__s*; E1 text__s{0,1,2} (500 steps each, no resume) are E1 Text and the E3 Text baseline.
 - 2026-11-14 - MT-Bench pair IDs include the unordered model pair because identical response text can
   occur in distinct judged comparisons - preserve unique evaluation pairs.

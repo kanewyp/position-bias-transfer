@@ -1,14 +1,11 @@
-# writeup — results and writing materials
+# writeup — checked results per experiment
 
-Everything needed to write the final report and the presentation: checked conclusions for every
-experiment (one file each, all with the same nine sections: purpose, hypothesis and decision rule,
-design, results, interpretation, robustness, conclusion, limitations, sources), one metric
-reference, and two writing guides that map the course requirements onto these files.
+Checked conclusions for every experiment (one file each, all with the same nine sections: purpose,
+hypothesis and decision rule, design, results, interpretation, robustness, conclusion, limitations,
+sources) and one metric reference. The final report is built from these files.
 
 | File | Content | Headline |
 |---|---|---|
-| [REPORT_GUIDE.md](REPORT_GUIDE.md) | Section-by-section plan for the final report (in Chinese) | which file and section feeds each part of the NeurIPS-format report, the page budget, and what is still missing |
-| [PRESENTATION_GUIDE.md](PRESENTATION_GUIDE.md) | Slide-by-slide plan for the presentation (in Chinese) | 11 slides in 8 minutes for one speaker, focused on metrics, hypotheses and E1–E3; figures, English talking points and a Q&A sheet |
 | [METRICS.md](METRICS.md) | Definitions of B_pos, F_flip, A / A½, coverage, T and the matched-agreement rule | how each metric isolates what it measures, and how the metrics cover each other's blind spots |
 | [E1.md](E1.md) | Bias decomposition: Base / Gold / Text / Teacher | the student inherits all of the teacher's position bias and amplifies it in distribution (T = +0.074, moderate evidence) |
 | [E2.md](E2.md) | Label-corruption dose–response (H1) | directional label bias causes student bias (greedy B_pos ≈ 2× the label bias at low dose); matched noise does not; below saturation the position log-odds rise approximately linearly |
@@ -94,48 +91,13 @@ content preference exactly (METRICS §2).
 - **Single setup.** One teacher, one student family, one prompt, 8,000 training pairs and
   verdict-only distillation. Human votes are a noisy reference.
 
-## Material for writing the report
-
-Detailed plans: [REPORT_GUIDE.md](REPORT_GUIDE.md) (report) and [PRESENTATION_GUIDE.md](PRESENTATION_GUIDE.md) (slides).
-
-**Tables.**
-- E1 §4 (four-judge decomposition) and §6 (T and robustness).
-- E2 §4 (dose–response, log-odds, all-dose curve with prediction).
-- E3 §4 (recipes, H3, SwapAvg, inference-time baselines and frontier).
-- E4 §4 (timing and cost).
-- E5 §4 (scorecard).
-- Full per-split tables: `reports/e1.md`, `reports/e2.md`, `reports/final_runs.md`.
-
-**Figures.**
-- *Rendered:* `experiments/js-e3-analysis/step5_outputs/`
-  - fig1–fig2: H2 temperature;
-  - fig3: agreement–bias frontier;
-  - fig4: matched agreement with the teacher;
-  - fig5: SwapFilter vs controls;
-  - fig6: H2 interaction.
-- *To draw:*
-  - E1 decomposition bars with seed dots;
-  - E3 format × averaging (2 × 2) with seed dots;
-  - E2 three-panel dose–response (B_pos with ceiling, position shift, content AUC);
-  - E4 cost bars with a B_pos inset;
-  - a cross-experiment scatter of training-label B_pos vs student B_pos (E2 directional points and
-    E3 recipes).
-
-**Future work.**
-- Noise runs at q = 12.5% and 37.5% (E_pos at the added doses), and doses below 12.5%.
-- More seeds for the E3 recipes; a combination of SwapFilter and SwapAvg.
-- A within-order control sampled only from pairs decisive in both orders.
-- Tie-breaking or forced-choice evaluation of the teacher.
-- Merged-LoRA serving.
-- Difficulty-targeted rather than random label corruption.
-
 ## Where the underlying artefacts live
 
-- **Code.** `experiments/<owner>-<topic>/`; shared library in `src/posbias/` (metrics and the
+- **Code.** `experiments/<step>/` (index: `experiments/README.md`); shared library in `src/posbias/` (metrics and the
   matched-agreement rule in `posbias.metrics`), tests in `tests/` (`make test`).
 - **Machine-readable results.** `reports/*.json` (the 18 final runs: `reports/final_runs.json` and
   `reports/final_runs_per_run.csv`), `reports/e4_summary.*` and
-  `experiments/js-e3-analysis/outputs/`. Each experiment file names its exact sources and commands.
-- **Runs.** `gs://fme-team-bucket/runs/{e1,e2,e3,e4_formal_20261125}/`. Never commit runs, adapters
-  or data.
+  `experiments/e3_analysis/outputs/`. Each experiment file names its exact sources and commands.
+- **Runs.** `runs/{e1,e2,e3,e4_formal_20261125}/`, published as assets of the `v1.0-submission`
+  GitHub release (`bash scripts/download_artifacts.sh`). Adapters are not published.
 - **Design decisions.** `docs/decisions.md`.

@@ -1,6 +1,11 @@
 # BUILD_GUIDE.md — Technical Implementation Guide
 **Position Bias Transfer in Distilled LLM Judges**
 
+> **Status: design specification written before the experiments.** Kept because code and
+> `docs/decisions.md` cite its section numbers. Where the two differ, `docs/decisions.md` (dated
+> log) and the final report win; for results see [`writeup/`](../writeup/README.md). Folder names
+> here predate the final layout — see [`experiments/README.md`](../experiments/README.md).
+>
 > **For:** whoever writes code: the coding agent or a teammate.
 > **Companion:** [`PROJECT_GUIDE.md`](./PROJECT_GUIDE.md), with **the same section numbers (§0–§16)**.
 > "Guide §N" holds the rationale for the rules in §N here.
@@ -107,7 +112,7 @@ experiments/<initials>-<topic>/               sandbox (ruff-excluded, no review)
 runs/                                          git-ignored; synced to gs://<bucket>/runs
 reports/                                       committed figures/tables + generating scripts
 tests/                                         tests for src/ only (CPU, < 1 min)
-docs/{PROJECT_GUIDE,BUILD_GUIDE,decisions,TEAM_SETUP}.md
+docs/{PROJECT_GUIDE,BUILD_GUIDE,decisions,VM_RUNBOOK}.md
 ```
 
 ### 4.2 Promotion rule
@@ -172,11 +177,11 @@ runs/<experiment>/<condition>__s<seed>/
 - **6.6 Length filter (implemented, `data.add_token_lengths` / `data.freeze_pairs`).** Keep a pair iff
   `max(len(prompt_ids(XY)), len(prompt_ids(YX))) ≤ D2`, using the student tokenizer. Assert that teacher and
   student tokenizers produce identical IDs on 50 samples (Qwen2.5 shares one tokenizer).
-- **6.7 Frozen artifact (implemented by `experiments/kw-data-freeze/freeze_pairs.py`).**
+- **6.7 Frozen artifact (implemented by `experiments/data_freeze/freeze_pairs.py`).**
   `data/pairs_v1.parquet` (`PAIR_COLUMNS` + `split` + `source` + `n_tokens_xy/yx` + `n_votes`),
   uploaded with `--upload` to the shared bucket, plus `reports/data_funnel.md` with counts after every filter.
   All later slices load this file. Generate it with
-  `uv run --extra ml python experiments/kw-data-freeze/freeze_pairs.py`; outputs are never overwritten
+  `uv run --extra ml python experiments/data_freeze/freeze_pairs.py`; outputs are never overwritten
   unless `--overwrite` is supplied.
 
 ---
@@ -323,7 +328,7 @@ runs/<experiment>/<condition>__s<seed>/
   response is the human winner, ½ if TIE, 0 otherwise. a is matched to b iff the lower bound of the 90% paired CI of
   (A½_a − A½_b) > −0.02 and decisive_pair_coverage_a ≥ decisive_pair_coverage_b − 0.03; `inferior` if the upper bound
   < −0.02 (coverage permitting), `inconclusive` otherwise, `abstains_more` if the coverage condition fails. Output the
-  verdict with the numbers (`posbias.metrics.matched_agreement`; E3: `experiments/js-e3-analysis/step4_sensitivity.py`).
+  verdict with the numbers (`posbias.metrics.matched_agreement`; E3: `experiments/e3_analysis/step4_sensitivity.py`).
 - **12.6 Frontier (abstract).** A student is "below its teacher" iff it is matched to the teacher (12.5, with b = teacher) and
   its |B_pos| is lower with a paired CI excluding 0. Optional: interpolate B_pos at the teacher's A along the snapshot curve.
 

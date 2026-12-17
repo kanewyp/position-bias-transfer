@@ -1,9 +1,8 @@
 # VM_RUNBOOK.md — Troubleshooting GPU VM work (and how to navigate BUILD_GUIDE while you do it)
 
 > **For:** whoever is running teacher labeling, LoRA training, or evaluation on a GCP VM.
-> **Companion:** [TEAM_SETUP.md](TEAM_SETUP.md) for first-time VM creation; [BUILD_GUIDE.md](BUILD_GUIDE.md)
-> for the exact spec of whatever experiment you're implementing; [EXPERIMENT_QUICKSTART.md](EXPERIMENT_QUICKSTART.md)
-> for the day-to-day git/branch workflow.
+> **Companion:** the "Reproducing on a GPU" section of the [README](../README.md) for first-time VM
+> creation; [BUILD_GUIDE.md](BUILD_GUIDE.md) for the exact spec of each experiment.
 >
 > **Why this doc exists:** while building and running E1, almost every real problem we hit was an
 > **operational** problem (wrong machine, wrong account, a stale process, buffered output) — not a
@@ -46,9 +45,8 @@ the wrong place.
   ```bash
   gcloud config set project "$YOUR_PROJECT_ID"
   ```
-- **Never create VMs or run training in `foundationmodelengineeringcu`** — that project is the
-  hub project for the shared bucket only (see [TEAM_SETUP.md](TEAM_SETUP.md) §1, §4). If you
-  switched to it to grant bucket access (step 4), **switch back** immediately after:
+- **Never create VMs or run training in the project that hosts the shared bucket** — it holds the
+  bucket only. If you switched to it to grant bucket access, **switch back** immediately after:
   ```bash
   gcloud config set project "$YOUR_PROJECT_ID"
   ```
@@ -157,13 +155,12 @@ ssh -T git@github.com # must show the same "Hi <you>!" greeting
 
 ## 6. `data/pairs_v1.parquet` (or `data/teacher_v1/...`) not found
 
-`data/` is git-ignored on purpose (never commit datasets). A fresh VM clone never has it:
+`data/` is git-ignored on purpose (never commit datasets). A fresh VM clone never has it. Download
+the frozen data from the GitHub release:
 ```bash
-mkdir -p data
-gcloud storage cp --no-clobber gs://fme-team-bucket/data/pairs_v1.parquet data/pairs_v1.parquet
+bash scripts/download_artifacts.sh data
 ```
-If this fails with a permission error, your VM's service account hasn't been granted bucket
-access yet — see [TEAM_SETUP.md](TEAM_SETUP.md) §4.
+Or rebuild it from the public Arena dataset with `experiments/data_freeze/freeze_pairs.py`.
 
 ---
 
@@ -209,7 +206,7 @@ Three independent causes, usually stacked together:
 3. **Micro-batch size too large for the longest sequences in the data.** Lower it:
    pass `micro_batch=` to `posbias.train.train(...)` (or `1` if still OOMing). With
    `GRAD_SCALING = "mean"` the gradient does not depend on micro_batch, but keep 2 to match E1
-   (see `docs/decisions.md`, 2026-11-21). Do not use `experiments/kw-e1/03_train.py`: its committed
+   (see `docs/decisions.md`, 2026-11-21). Do not use `experiments/e1_transmission/03_train.py`: its committed
    version does not compile and its resume path is broken.
 
 **Do not "fix" OOM by silently skipping a batch.** This is a rigor requirement, not a style
@@ -233,7 +230,7 @@ export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 This is very likely **not actually stuck**. Two things compound to create this illusion:
 
-1. Piping a Python script's output through `tee` (as `experiments/kw-e1/run_all.sh` does, to
+1. Piping a Python script's output through `tee` (as `experiments/e1_transmission/run_all.sh` does, to
    save logs) switches Python's stdout from line-buffered to block-buffered. `print()` calls can
    sit in a buffer for a very long time — sometimes the entire run — and only flush when the
    buffer fills or the **process exits**. A training run finishing and printing ~10 short lines
@@ -252,7 +249,7 @@ If `GPU-Util` is near 0% **and** `train_log.jsonl`'s last line is stale, then it
 and worth investigating further (check for a hung process, or an exception that didn't surface).
 
 Permanent fix for future scripts: run Python unbuffered so prints show up immediately even when
-piped — add `-u`: `uv run python -u experiments/kw-e1/03_train.py ...`.
+piped — add `-u`: `uv run python -u experiments/e1_transmission/03_train.py ...`.
 
 ---
 
