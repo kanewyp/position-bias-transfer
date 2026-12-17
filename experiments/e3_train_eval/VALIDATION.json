@@ -1,0 +1,30 @@
+{
+  "dependencies_tested": {
+    "origin/kc/e3-distillation-recipes": "5f1267735631a9b53901231edd7545fd1ea06d23",
+    "origin/kw/e1-gold-rerun": "9521c6976f7cddb7a4cb0627f87f56382baeb3d0"
+  },
+  "test_result": "130 passed, 1 skipped (vllm not installed on local Mac), 13.05s",
+  "checks": "ruff; shell syntax; formal plan and fail-fast tests; persistent child stdout/stderr capture; failure status; shutdown only after success including upload; plan-only never executes shutdown",
+  "validated": "synthetic six-condition exports; tiny Soft-T2/SwapFilter train, checkpoint resume equality, adapter reload via HF, val/test/OOD artifacts; vLLM call arguments tested with a stub",
+  "not_validated": "500-step formal runs, final H2/H3 results, actual GPU restart from checkpoint, shared-bucket upload, and actual guest shutdown. Shutdown was mocked in tests; no VM was stopped by this change.",
+  "vm_validation_reported_by_user": {
+    "date": "2026-11-22",
+    "gpu": "NVIDIA L4",
+    "vllm": "0.34.0",
+    "interface_tests": "3 passed",
+    "original_entry_integration_tests": "11 passed",
+    "smoke_conditions": [
+      "soft-t2 seed 0",
+      "swapfilter seed 0"
+    ],
+    "training_steps_each": 20,
+    "eval_pairs_per_split": 16,
+    "splits": [
+      "val",
+      "test",
+      "ood"
+    ],
+    "outcome": "training audits passed; vLLM loaded each saved adapter and saved all three split outputs; invalid_rate was zero",
+    "scope": "reported terminal logs from the original entry bundle, before the formal runner and skip/reuse additions"
+  }
+}

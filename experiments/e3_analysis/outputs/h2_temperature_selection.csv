@@ -1,0 +1,4 @@
+temperature,split,metric,selected,selected_temperature,status,rule,issue,n_seeds,s0,s1,s2,mean,sample_sd
+1,val,A,False,4,complete,Highest mean Val A across seeds 0-2; exact ties favor smaller T,,3,0.6268840356813288,0.6288834204860043,0.6256536450322977,0.6271403670665436,0.0016300741408371768
+2,val,A,False,4,complete,Highest mean Val A across seeds 0-2; exact ties favor smaller T,,3,0.6284220239926177,0.6290372193171332,0.6291910181482621,0.6288834204860043,0.0004069134590994113
+4,val,A,True,4,complete,Highest mean Val A across seeds 0-2; exact ties favor smaller T,,3,0.626576438019071,0.6294986158105198,0.6334973854198708,0.6298574797498205,0.0034744014918194174

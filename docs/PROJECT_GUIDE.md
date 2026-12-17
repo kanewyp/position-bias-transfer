@@ -1,5 +1,9 @@
 # PROJECT_GUIDE.md — Position Bias Transfer in Distilled LLM Judges
 
+> **Status: project plan written before the experiments** (budget, schedule and hypotheses as
+> planned). Kept as the design record; for what was actually run and found, see
+> [`writeup/`](../writeup/README.md) and the dated log in [`decisions.md`](decisions.md).
+>
 > **For:** the team (Yipeng, Jiayao, Kristen, Xichun, Nanshun) and anyone reviewing the repo.
 > **Companion:** [`BUILD_GUIDE.md`](./BUILD_GUIDE.md), the technical implementation guide.
 > Both files use **the same section numbers (§0–§16)**. This guide explains *what and why*; the spec's
@@ -166,7 +170,7 @@ reports/       final figures/tables + the scripts that make them
   out of CPU RAM, recreate only the teacher VM as `g2-standard-8`.
 - **Budget (abstract):** $400–500 team credit ($100 each); estimated ~$114, leaving ~$290 in reserve.
 - **Each person** uses their own GCP project and credits, with GPU quota requested **today**. There's
-  **one shared bucket** for run folders (`make push-runs` / `make pull-runs`). Step-by-step: `docs/TEAM_SETUP.md`.
+  **one shared bucket** for run folders (`make push-runs` / `make pull-runs`).
 - **Cost guards:** an idle VM auto-stops after 60 minutes without GPU use or an SSH connection. Stop VMs
   yourself anyway; disks cost money even while stopped.
 
@@ -297,9 +301,10 @@ with cut points fixed on validation before any training, is "low confidence".
 - **E2:** E_pos(q) per q, plus the slope of student B_pos against training-label B_pos. A positive slope whose CI excludes 0 supports H1.
 - **E1 transmission (abstract):** compare **Text − Gold** with the **Teacher's B_pos**: about the same means
   transmitted, larger means amplified, smaller means attenuated, each judged with a paired CI.
-- **Matched agreement (staff, fixed before running):** recipe a is matched to b if the lower end of the
-  90% paired CI of (A_a − A_b) is above −0.02 **and** their decisive-pair coverage differs by no more than
-  3 points. Tie-dodging therefore can't buy "low bias".
+- **Matched agreement (writeup/METRICS.md §8):** agreement is scored as A½ (a TIE
+  verdict counts ½). Recipe a is matched to b if the lower end of the 90% paired CI of (A½_a − A½_b) is
+  above −0.02 **and** a's decisive-pair coverage is at most 3 points below b's; inferior if the upper end
+  is below −0.02, otherwise inconclusive. Tie-dodging therefore can't buy "low bias".
 - **Frontier claim (abstract):** "the student is below its teacher" means lower |B_pos| at matched agreement with the teacher.
 
 ---
