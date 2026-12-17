@@ -77,7 +77,7 @@ source. The E3 figures are kept unless `experiments/e3_analysis/step5_outputs/` 
 | SwapAvg, added E2 doses, Offset/TwoPass (Tables 3, 9, 10) | `experiments/final_runs/analyze.py` | `reports/final_runs.{md,json}` |
 | Table 3, Figure 3, Tables 8–9, App. F (E3) | `experiments/e3_analysis/` steps 1–5, `experiments/e3_within_order_control/analyze.py` | `experiments/e3_analysis/{outputs,step5_outputs}/`, `reports/e3_within_*` |
 | Table 4, Table 11, App. G (E5, MT-Bench) | the same scripts with `--split ood` | `*_ood.json`, `ood` rows |
-| Table 5, App. H (E4) | `experiments/e4_efficiency/benchmark.py summarize` | `reports/e4_summary.{csv,json}` |
+| Table 5, App. H (E4) | `experiments/e4_efficiency/benchmark.py summarize` (GPU timing run; the release has its per-model `metrics.json`, not the per-presentation files `summarize` checks, so this step is skipped) | `reports/e4_summary.{csv,json}` |
 
 ### 2. Retrain and re-evaluate (GPU)
 
