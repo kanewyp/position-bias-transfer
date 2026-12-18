@@ -1,0 +1,37 @@
+{
+  "assumptions": {
+    "rate_usd_per_gpu_hour": 0.71,
+    "gpu": "1x NVIDIA L4 (24 GB), on-demand",
+    "judgment": "one pair judged in both orders (2 presentations)",
+    "batched": "E4 offline throughput: vLLM 0.34.0, bf16, max_num_seqs 32, max_num_batched_tokens 4096, mean input 706 tokens (p95 1,329), one output token; GPU fully utilised; excludes model load, idle time and storage",
+    "interactive": "one request at a time (batch size 1), utilisation 1.0",
+    "source": "runs/e4_formal_20261125/result/summary.csv"
+  },
+  "models": {
+    "teacher": {
+      "batched_seconds_per_judgment": 0.38998899610033305,
+      "batched_usd_per_1m_judgments": 76.91449645312123,
+      "interactive_usd_per_1m_judgments": null
+    },
+    "base": {
+      "batched_seconds_per_judgment": 0.09145008269199996,
+      "batched_usd_per_1m_judgments": 18.035988530922214,
+      "interactive_usd_per_1m_judgments": null
+    },
+    "text": {
+      "batched_seconds_per_judgment": 0.11164585992166697,
+      "batched_usd_per_1m_judgments": 22.019044595662095,
+      "interactive_usd_per_1m_judgments": null
+    },
+    "swapfilter": {
+      "batched_seconds_per_judgment": 0.11192741695066677,
+      "batched_usd_per_1m_judgments": 22.074573898603724,
+      "interactive_usd_per_1m_judgments": null
+    },
+    "soft-t4": {
+      "batched_seconds_per_judgment": 0.11207873620633381,
+      "batched_usd_per_1m_judgments": 22.10441741847139,
+      "interactive_usd_per_1m_judgments": null
+    }
+  }
+}

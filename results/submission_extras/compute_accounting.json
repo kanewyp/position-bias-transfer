@@ -1,0 +1,40 @@
+{
+  "source": "runs/{e1,e2,e3}/*/train_config.json, train_log.jsonl, eval/*/config.json",
+  "rate_usd_per_gpu_hour_assumed": 0.71,
+  "n_training_runs": 96,
+  "n_evaluations": 234,
+  "n_evaluations_missing_seconds": 0,
+  "training_gpu_hours": {
+    "e1": 16.668888888888887,
+    "e2": 109.85561111111113,
+    "e3": 48.14997222222221,
+    "total": 174.67447222222225
+  },
+  "evaluation_gpu_hours": {
+    "e1": 3.603694444444445,
+    "e2": 13.817888888888888,
+    "e3": 7.364723403533332,
+    "total": 24.786306736866646
+  },
+  "training_seconds_per_run": {
+    "min": 3053.9,
+    "median": 6657.7,
+    "max": 6712.8
+  },
+  "training_peak_mem_gb": {
+    "min": 4.442008018493652,
+    "max": 4.445228099822998,
+    "n_runs_with_log": 93
+  },
+  "gpus_seen": [
+    "NVIDIA L4"
+  ],
+  "logged_gpu_hours_total": 199.46077895908888,
+  "estimated_cost_usd_at_rate": 141.61715306095311,
+  "notes": [
+    "Wall-clock seconds of each job, which ran alone on one L4: a GPU-hour lower bound.",
+    "Excludes teacher labelling of the training pool, the E4 benchmark, model loading outside the timed region, smoke tests, failed/restarted attempts, idle VM time and storage.",
+    "peak_mem_gb is torch.cuda.max_memory_allocated during training, not nvidia-smi usage.",
+    "The cost is an estimate at the stated rate, not a cloud bill."
+  ]
+}

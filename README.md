@@ -78,6 +78,7 @@ source. The E3 figures are kept unless `experiments/e3_analysis/step5_outputs/` 
 | Table 3, Figure 3, Tables 8–9, App. F (E3) | `experiments/e3_analysis/` steps 1–5, `experiments/e3_within_order_control/analyze.py` | `experiments/e3_analysis/{outputs,step5_outputs}/`, `reports/e3_within_*` |
 | Table 4, Table 11, App. G (E5, MT-Bench) | the same scripts with `--split ood` | `*_ood.json`, `ood` rows |
 | Table 5, App. H (E4) | `experiments/e4_efficiency/benchmark.py summarize` (GPU timing run; the release has its per-model `metrics.json`, not the per-presentation files `summarize` checks, so this step is skipped) | `reports/e4_summary.{csv,json}` |
+| Section 7 GPU-hours, peak memory, deployment cost | `experiments/e4_efficiency/compute_accounting.py`, `experiments/e4_efficiency/deployment_cost.py` | `results/submission_extras/` |
 
 ### 2. Retrain and re-evaluate (GPU)
 
@@ -97,6 +98,7 @@ bash scripts/download_artifacts.sh   # or rebuild data/: experiments/data_freeze
 | E3 students | `uv run python experiments/e3_train_eval/run_formal.py {prepare,run} --conditions ... --seeds 0 1 2 --any-commit` | [`RUN_E3.md`](experiments/e3_train_eval/RUN_E3.md) |
 | SwapAvg + added E2 doses | `NO_UPLOAD=1 bash experiments/final_runs/run_group.sh --group N` | [`final_runs/README.md`](experiments/final_runs/README.md) |
 | E4 throughput / cost | `experiments/e4_efficiency/benchmark.py {check,prepare,run-ready,summarize}` | [`RUN_E4.md`](experiments/e4_efficiency/RUN_E4.md) |
+| E4 single-request latency and GPU memory | `uv run python experiments/e4_efficiency/latency.py --model {teacher,swapfilter,...}`, then `latency.py summarize` (~15 min per model) | writes `results/submission_extras/latency/` |
 
 To create a GCP L4 VM: `bash scripts/gcp/create_vm.sh <name>` then, on the VM,
 `bash scripts/gcp/vm_bootstrap.sh`. Common problems and fixes: [`docs/VM_RUNBOOK.md`](docs/VM_RUNBOOK.md).
