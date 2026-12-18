@@ -47,7 +47,9 @@ scripts/
 
 ## Reproducing the results
 
-Setup (Python 3.11, [uv](https://docs.astral.sh/uv/)):
+Setup (Python 3.11, [uv](https://docs.astral.sh/uv/); all versions pinned in `uv.lock`). The reported GPU runs used
+CUDA 13.0, PyTorch 2.14, vLLM 0.34.0 and Transformers 5.20 on GCP image `common-cu129-ubuntu-2204-nvidia-580`
+(NVIDIA driver 580). Models download from Hugging Face on first use; no token is needed.
 
 ```bash
 uv sync --extra dev --extra ml   # laptop / CPU
@@ -72,13 +74,15 @@ source. The E3 figures are kept unless `experiments/e3_analysis/step5_outputs/` 
 
 | Report item | Produced by | Output |
 |---|---|---|
-| Table 2, App. D (E1) | `experiments/e1_transmission/05_collect_e1.py --split {test,val,ood}`, `reports/e1.py` | `reports/e1*.json`, `reports/e1.md` |
-| Figure 2, Table 7, App. E (E2) | `experiments/e2_label_corruption/collect_e2.py`, `experiments/e2_logit_decomposition/decompose.py`, `reports/e2.py` | `reports/e2_*.json`, `reports/logit_decomposition_*.json`, `reports/e2.md` |
-| SwapAvg, added E2 doses, Offset/TwoPass (Tables 3, 9, 10) | `experiments/final_runs/analyze.py` | `reports/final_runs.{md,json}` |
-| Table 3, Figure 3, Tables 8–9, App. F (E3) | `experiments/e3_analysis/` steps 1–5, `experiments/e3_within_order_control/analyze.py` | `experiments/e3_analysis/{outputs,step5_outputs}/`, `reports/e3_within_*` |
-| Table 4, Table 11, App. G (E5, MT-Bench) | the same scripts with `--split ood` | `*_ood.json`, `ood` rows |
-| Table 5, App. H (E4) | `experiments/e4_efficiency/benchmark.py summarize` (GPU timing run; the release has its per-model `metrics.json`, not the per-presentation files `summarize` checks, so this step is skipped) | `reports/e4_summary.{csv,json}` |
-| Section 7 GPU-hours, peak memory, deployment cost | `experiments/e4_efficiency/compute_accounting.py`, `experiments/e4_efficiency/deployment_cost.py` | `results/submission_extras/` |
+| Table 1, Tables 7–8, App. D (E1) | `experiments/e1_transmission/05_collect_e1.py --split {test,val,ood}`, `reports/e1.py` | `reports/e1*.json`, `reports/e1.md` |
+| Figure 2, Tables 9–10, App. E (E2) | `experiments/e2_label_corruption/collect_e2.py`, `experiments/e2_logit_decomposition/decompose.py`, `reports/e2.py` | `reports/e2_*.json`, `reports/logit_decomposition_*.json`, `reports/e2.md` |
+| SwapAvg, added E2 doses, Offset/TwoPass (Tables 2, 13, 14) | `experiments/final_runs/analyze.py` | `reports/final_runs.{md,json}` |
+| Table 2, Figure 3, Tables 11–13, App. F (E3) | `experiments/e3_analysis/` steps 1–5, `experiments/e3_within_order_control/analyze.py` | `experiments/e3_analysis/{outputs,step5_outputs}/`, `reports/e3_within_*` |
+| Table 3, App. G (E5, MT-Bench) | the same scripts with `--split ood` | `*_ood.json`, `ood` rows |
+| Table 4, App. H (E4) | `experiments/e4_efficiency/benchmark.py summarize` (GPU timing run; the release has its per-model `metrics.json`, not the per-presentation files `summarize` checks, so this step is skipped) | `reports/e4_summary.{csv,json}` |
+| Section 7 GPU-hours, peak memory, deployment cost (Table 4 cost column) | `experiments/e4_efficiency/compute_accounting.py`, `experiments/e4_efficiency/deployment_cost.py` | `results/submission_extras/` |
+| Section 6 human voters' first-slot rate, App. J | `experiments/data_freeze/human_vote_slot_rate.py` | `results/submission_extras/human_vote_slot_rate.csv` |
+| Figure 1 (pipeline diagram) | none: a schematic drawn in LaTeX, no data | — |
 
 ### 2. Retrain and re-evaluate (GPU)
 
